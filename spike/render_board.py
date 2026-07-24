@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import binascii
 import hashlib
+import html
 import struct
 import zlib
 from dataclasses import dataclass
@@ -364,7 +365,7 @@ def preview_png(fixture: BoardFixture) -> bytes:
     return _encode_png(width, height, bytes(board))
 
 
-def _cell_markdown(
+def _cell_html(
     point: str,
     fixture: BoardFixture,
     asset_prefix: str,
@@ -377,31 +378,27 @@ def _cell_markdown(
         content = _content_for_point(point, fixture)
         suffix = "; last move" if last else ""
         alt = f"{stone} stone at {point}{suffix}"
-        return f"![{alt}]({asset_prefix}/{asset_filename(geometry, content)})"
+        asset = f"{asset_prefix}/{asset_filename(geometry, content)}"
+        image = _image_html(asset, alt)
+        return image
 
     asset = f"{asset_prefix}/{asset_filename(geometry, 'empty')}"
     if point in fixture.unavailable_points:
-        return f"![Unavailable point {point}]({asset})"
+        return _image_html(asset, f"Unavailable point {point}")
 
     alt = f"Play {fixture.to_play} at {point}"
-    return f"[![{alt}]({asset})]({issue_url(f'move {point}', fixture)})"
+    image = _image_html(asset, alt)
+    target = html.escape(issue_url(f"move {point}", fixture), quote=True)
+    return f'<a href="{target}">{image}</a>'
 
 
-def render_table(
-    fixture: BoardFixture,
-    asset_prefix: str = ASSET_PREFIX,
-) -> str:
-    lines = [
-        "| | " + " | ".join(COLUMNS) + " |",
-        "|:--:|" + "|".join(":--:" for _column in COLUMNS) + "|",
-    ]
-    for row in range(BOARD_SIZE, 0, -1):
-        cells = [
-            _cell_markdown(f"{column}{row}", fixture, asset_prefix)
-            for column in COLUMNS
-        ]
-        lines.append(f"| **{row}** | " + " | ".join(cells) + " |")
-    return "\n".join(lines)
+def _image_html(asset: str, alt: str) -> str:
+    source = html.escape(asset, quote=True)
+    description = html.escape(alt, quote=True)
+    return (
+        f'<img src="{source}" alt="{description}" '
+        f'width="{TILE_SIZE}" height="{TILE_SIZE}" align="top">'
+    )
 
 
 def render_mosaic(
@@ -411,19 +408,14 @@ def render_mosaic(
     lines = []
     for row in range(BOARD_SIZE, 0, -1):
         cells = (
-            _cell_markdown(f"{column}{row}", fixture, asset_prefix)
+            _cell_html(f"{column}{row}", fixture, asset_prefix)
             for column in COLUMNS
         )
         lines.append("".join(cells) + "<br>")
     return "\n".join(lines)
 
 
-def _fixture_section(fixture: BoardFixture, candidate: str) -> str:
-    board = (
-        render_table(fixture)
-        if candidate == "table"
-        else render_mosaic(fixture)
-    )
+def _fixture_section(fixture: BoardFixture) -> str:
     unavailable = len(fixture.unavailable_points)
     note = (
         f"{fixture.to_play} to play · revision {fixture.revision} · "
@@ -438,42 +430,30 @@ def _fixture_section(fixture: BoardFixture, candidate: str) -> str:
             "",
             note,
             "",
-            board,
+            render_mosaic(fixture),
             "",
             f"[Pass / propose finish]({issue_url('pass', fixture)})",
         ]
     )
 
 
-def _candidate_document(candidate: str) -> str:
-    if candidate == "table":
-        title = "Candidate A: GFM table"
-        description = (
-            "Conventional GitHub-flavored Markdown table with visible coordinate "
-            "headers. Table cell padding is the main behavior to evaluate."
-        )
-    elif candidate == "mosaic":
-        title = "Candidate B: compact linked-image mosaic"
-        description = (
-            "Nine adjacent image rows separated by `<br>`. Columns run "
-            "`A B C D E F G H J`; rows run `9` at the top to `1` at the bottom."
-        )
-    else:
-        raise ValueError(f"unknown candidate: {candidate!r}")
-
+def _mosaic_document() -> str:
     return (
         "\n".join(
             [
-                f"# {title}",
+                "# Compact linked-image mosaic",
                 "",
-                description,
+                "Nine adjacent image rows separated by `<br>`. Every tile uses "
+                'HTML `align="top"` to suppress GitHub’s inline-image baseline gap. '
+                "Columns run `A B C D E F G H J`; rows run `9` at the top to `1` "
+                "at the bottom.",
                 "",
                 "> Rendering spike only: links open correctly formed GitHub issues, "
                 "but no workflow processes them yet. Do not submit them during Phase 1.",
                 "",
-                _fixture_section(empty_fixture(), candidate),
+                _fixture_section(empty_fixture()),
                 "",
-                _fixture_section(midgame_fixture(), candidate),
+                _fixture_section(midgame_fixture()),
                 "",
                 "The two deliberately unavailable midgame points demonstrate that "
                 "legality is represented by absence of an outer link.",
@@ -486,15 +466,15 @@ def _candidate_document(candidate: str) -> str:
 def _index_document() -> str:
     return """# README Go rendering spike
 
-This Phase 1 spike compares two GitHub-native ways to make every legal 9×9
-intersection an independent link:
+This Phase 1 spike validates a compact linked-image mosaic that makes every
+legal 9×9 intersection an independent link:
 
-- [Candidate A: GFM table](table.md)
-- [Candidate B: compact linked-image mosaic](mosaic.md)
+[Open the linked-image mosaic](mosaic.md).
 
-Both pages include an empty board and a hard-coded midgame board. The midgame
+The page includes an empty board and a hard-coded midgame board. The midgame
 fixture includes stones, a restrained last-move marker, legal empty points,
-and empty points with no link. The assets are generated from standard-library
+and empty points with no link. Raw HTML image alignment removes GitHub's
+default inline-image row gap. The assets are generated from standard-library
 code and contain no timestamps or metadata.
 
 The Issue links are protocol-realistic but rendering-only. No workflow
@@ -504,6 +484,7 @@ processes them in Phase 1, so please inspect without submitting.
 
 - [ ] Every representative legal point opens its own correctly prefilled issue.
 - [ ] Occupied and deliberately unavailable points have no link.
+- [ ] No visible baseline gap remains between adjacent image rows.
 - [ ] Rows do not wrap and the board remains visually coherent.
 - [ ] No horizontal scrolling at a 375 px viewport.
 - [ ] Board is understandable and targets are usable at 320 px.
@@ -511,9 +492,6 @@ processes them in Phase 1, so please inspect without submitting.
 - [ ] Images work in current Firefox, Chrome, and Safari.
 - [ ] Keyboard focus and alt text make legal actions understandable.
 - [ ] Corners, edges, star points, stones, and last-move marker are correct.
-
-The table is preferred if every gate passes. Otherwise the compact mosaic is
-selected if it passes. If neither passes, Phase 1 stops for review.
 
 ## Reproduce locally
 
@@ -528,8 +506,7 @@ python3.12 -m unittest discover -s . -p 'test_*.py' -v
 def render_documents() -> dict[str, str]:
     return {
         "README.md": _index_document(),
-        "mosaic.md": _candidate_document("mosaic"),
-        "table.md": _candidate_document("table"),
+        "mosaic.md": _mosaic_document(),
     }
 
 

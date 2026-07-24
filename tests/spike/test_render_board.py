@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from html import escape
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -83,45 +84,62 @@ class IssueLinkTests(unittest.TestCase):
         self.assertIn("revision: 5", query["body"][0])
 
 
-class CandidateRenderingTests(unittest.TestCase):
-    def test_empty_candidates_have_81_independent_move_links(self) -> None:
+class MosaicRenderingTests(unittest.TestCase):
+    def test_empty_board_has_81_independent_move_links(self) -> None:
         fixture = render_board.empty_fixture()
+        markdown = render_board.render_mosaic(fixture)
 
-        for renderer in (render_board.render_table, render_board.render_mosaic):
-            with self.subTest(renderer=renderer.__name__):
-                markdown = renderer(fixture)
-                self.assertEqual(81, markdown.count("[![Play Black at "))
-                self.assertEqual(81, markdown.count("/issues/new?"))
-                for point in render_board.board_points():
-                    self.assertEqual(
-                        1,
-                        markdown.count(render_board.issue_url(f"move {point}", fixture)),
-                        point,
+        self.assertEqual(81, markdown.count("<a href="))
+        self.assertEqual(81, markdown.count("/issues/new?"))
+        for point in render_board.board_points():
+            self.assertEqual(
+                1,
+                markdown.count(
+                    escape(
+                        render_board.issue_url(f"move {point}", fixture),
+                        quote=True,
                     )
+                ),
+                point,
+            )
 
-    def test_midgame_candidates_do_not_link_occupied_or_unavailable_points(self) -> None:
+    def test_every_tile_uses_top_alignment_to_remove_inline_image_gap(self) -> None:
+        markdown = render_board.render_mosaic(render_board.empty_fixture())
+
+        self.assertEqual(81, markdown.count('align="top"'))
+        self.assertEqual(9, markdown.count("<br>"))
+
+    def test_midgame_does_not_link_occupied_or_unavailable_points(self) -> None:
         fixture = render_board.midgame_fixture()
+        markdown = render_board.render_mosaic(fixture)
 
-        for renderer in (render_board.render_table, render_board.render_mosaic):
-            with self.subTest(renderer=renderer.__name__):
-                markdown = renderer(fixture)
-                self.assertEqual(
-                    len(fixture.legal_points),
-                    markdown.count("[![Play White at "),
-                )
-                for point, _color in fixture.stones:
-                    self.assertNotIn(
-                        render_board.issue_url(f"move {point}", fixture),
-                        markdown,
-                    )
-                for point in fixture.unavailable_points:
-                    self.assertNotIn(
-                        render_board.issue_url(f"move {point}", fixture),
-                        markdown,
-                    )
+        self.assertEqual(len(fixture.legal_points), markdown.count("<a href="))
+        for point, _color in fixture.stones:
+            self.assertNotIn(
+                escape(
+                    render_board.issue_url(f"move {point}", fixture),
+                    quote=True,
+                ),
+                markdown,
+            )
+        for point in fixture.unavailable_points:
+            self.assertNotIn(
+                escape(
+                    render_board.issue_url(f"move {point}", fixture),
+                    quote=True,
+                ),
+                markdown,
+            )
 
-                self.assertIn("![Black stone at D4; last move]", markdown)
-                self.assertIn("![Unavailable point E4]", markdown)
+        self.assertIn('alt="Black stone at D4; last move"', markdown)
+        self.assertIn('alt="Unavailable point E4"', markdown)
+
+    def test_selected_mosaic_is_the_only_rendered_board_document(self) -> None:
+        documents = render_board.render_documents()
+        combined = "\n".join(documents.values())
+
+        self.assertEqual({"README.md", "mosaic.md"}, set(documents))
+        self.assertNotIn("Candidate", combined)
 
     def test_public_rendering_has_pass_but_no_resignation_control(self) -> None:
         documents = render_board.render_documents()

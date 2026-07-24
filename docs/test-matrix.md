@@ -117,13 +117,13 @@ Legend:
 
 | ID | Level | Scenario | Expected result |
 | --- | --- | --- | --- |
-| SPIKE-001 | U/S | Generate empty candidate twice | Byte-identical assets and Markdown |
-| SPIKE-002 | U | Empty 9×9 candidate | 81 independent move URLs |
-| SPIKE-003 | U | Midgame candidate | Occupied and unavailable points have no anchor |
+| SPIKE-001 | U/S | Generate empty prototype twice | Byte-identical assets and Markdown |
+| SPIKE-002 | U | Empty 9×9 prototype | 81 independent move URLs |
+| SPIKE-003 | U | Midgame prototype | Occupied and unavailable points have no anchor |
 | SPIKE-004 | U | Inspect generated URLs | Correct command, game, and revision |
-| SPIKE-005 | M | Table candidate on GitHub | Evaluate every documented rendering gate |
-| SPIKE-006 | M | Mosaic candidate on GitHub | Evaluate every documented rendering gate |
-| SPIKE-007 | M | Neither candidate passes | Stop for owner review |
+| SPIKE-005 | M | Selected mosaic on GitHub | Evaluate every documented rendering gate |
+| SPIKE-006 | U/M | Top-aligned HTML images | No inline-image baseline gap between rows |
+| SPIKE-007 | M | Selected mosaic fails | Stop for owner review |
 | ASSET-001 | U/S | Generate all v1 tile variants | Fixed filenames and hashes |
 | ASSET-002 | U | Inspect corners, edges, interiors, and stars | Correct grid geometry |
 | ASSET-003 | U | Inspect Black/White/last variants | Correct high-contrast pixels and marker |
@@ -145,8 +145,8 @@ Legend:
 Phase 1 local execution status: `SPIKE-001` through `SPIKE-004` and
 `ASSET-001` through `ASSET-003` pass in the Python 3.12 suite. The assembled
 midgame board also passed local visual inspection. `SPIKE-005` and
-`SPIKE-006` remain manual checks in the published sandbox; `SPIKE-007` is
-conditional on both candidates failing.
+the manual portion of `SPIKE-006` remain checks in the published sandbox;
+`SPIKE-007` is conditional on the selected mosaic failing.
 
 ## Issue parsing and application — Phase 7
 
