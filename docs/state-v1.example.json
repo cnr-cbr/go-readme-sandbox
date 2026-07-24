@@ -8,20 +8,26 @@
     {
       "command": "move",
       "coordinate": "D4",
+      "source": "issue",
       "actor_login": "black-player",
+      "actor_id": 200000001,
       "issue_id": 100000001,
       "issue_number": 1
     },
     {
       "command": "move",
       "coordinate": "E4",
+      "source": "issue",
       "actor_login": "white-player",
+      "actor_id": 200000002,
       "issue_id": 100000002,
       "issue_number": 2
     },
     {
       "command": "pass",
+      "source": "issue",
       "actor_login": "black-player",
+      "actor_id": 200000001,
       "issue_id": 100000003,
       "issue_number": 3
     }
