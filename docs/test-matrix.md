@@ -128,15 +128,16 @@ all 76 tests.
 | SGF-002 | U/S | Scored finish | Correct `RE` value |
 | SGF-003 | U/S | Owner-local resignation | Correct `RE` and explanatory comment |
 | SGF-004 | U | Login/comment contains SGF metacharacters | Correct escaping |
-| SGF-005 | M | Open representative archive in OGS or Sabaki | Valid sequence and result |
+| SGF-005 | M | Open representative archive in OGS, Sabaki, or KifuPad | Valid sequence and result |
 
-Phase 5 automated execution status: `PASS-*`, `OWNER-RESIGN-*`,
+Phase 5 execution status: `PASS-*`, `OWNER-RESIGN-*`,
 `TERMINAL-*`, `SCORE-*`, `ARCHIVE-*`, and `SGF-001` through `SGF-004`
 pass across 33 new tests. Terminal status and results are derived by replay,
 area totals use exact half-points, archive JSON matches terminal current JSON
 byte-for-byte, and new-game rollover requires a verified prior archive.
-The full automated standard-library suite passes all 109 tests. `SGF-005`
-remains a manual compatibility check for a representative archive.
+The full automated standard-library suite passes all 109 tests. The
+representative scored SGF also opened with the expected sequence and result
+in KifuPad, satisfying `SGF-005`.
 
 ## Rendering — Phases 1 and 6
 
@@ -171,6 +172,14 @@ Phase 1 execution status: `SPIKE-001` through `SPIKE-006` and `ASSET-001`
 through `ASSET-003` pass. The published compact mosaic, independent links,
 top-aligned rows, and assembled midgame board passed owner inspection.
 `SPIKE-007` is not applicable because the selected mosaic passed.
+
+Phase 6 execution status: `RENDER-001` through `RENDER-011` and
+`MARKER-001` through `MARKER-003` pass across 17 new tests. Canonical replay
+now drives every linked, occupied, suicidal, superko, pass-pending, paused,
+finished, and resigned rendering state. Active, one-pass, scored, and
+resigned sections have deterministic SHA-256 snapshots. The approved 50 PNG
+tiles are present at the production asset path and match their original
+hashes. The full automated standard-library suite passes all 126 tests.
 
 ## Issue parsing and application — Phase 7
 
