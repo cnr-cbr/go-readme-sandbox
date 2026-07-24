@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "game_id": "sandbox-001",
+  "ruleset": "readme-go-area-psk-v1",
+  "board_size": 9,
+  "komi": "7.5",
+  "moves": [
+    {
+      "command": "move",
+      "coordinate": "D4",
+      "actor_login": "black-player",
+      "issue_id": 100000001,
+      "issue_number": 1
+    },
+    {
+      "command": "move",
+      "coordinate": "E4",
+      "actor_login": "white-player",
+      "issue_id": 100000002,
+      "issue_number": 2
+    },
+    {
+      "command": "pass",
+      "actor_login": "black-player",
+      "issue_id": 100000003,
+      "issue_number": 3
+    }
+  ]
+}
