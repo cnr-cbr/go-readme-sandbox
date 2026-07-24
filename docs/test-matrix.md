@@ -130,6 +130,14 @@ all 76 tests.
 | SGF-004 | U | Login/comment contains SGF metacharacters | Correct escaping |
 | SGF-005 | M | Open representative archive in OGS or Sabaki | Valid sequence and result |
 
+Phase 5 automated execution status: `PASS-*`, `OWNER-RESIGN-*`,
+`TERMINAL-*`, `SCORE-*`, `ARCHIVE-*`, and `SGF-001` through `SGF-004`
+pass across 33 new tests. Terminal status and results are derived by replay,
+area totals use exact half-points, archive JSON matches terminal current JSON
+byte-for-byte, and new-game rollover requires a verified prior archive.
+The full automated standard-library suite passes all 109 tests. `SGF-005`
+remains a manual compatibility check for a representative archive.
+
 ## Rendering — Phases 1 and 6
 
 | ID | Level | Scenario | Expected result |

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import Enum
 import json
 from pathlib import Path
 from typing import Any
@@ -18,12 +19,26 @@ from .model import (
     Position,
     Resign,
     Stone,
+    validate_owner_source,
 )
-from .rules import AcceptedMove, RejectedMove, apply_move, apply_pass
+from .rules import (
+    AcceptedMove,
+    RejectedMove,
+    RejectionCode,
+    apply_move,
+    apply_pass,
+)
+from .scoring import AreaScore, GameResult, score_area
 
 
 class InvalidState(ValueError):
     pass
+
+
+class StateRejectionCode(str, Enum):
+    FINISH_REQUIRES_SECOND_ACTOR = "finish_requires_second_actor"
+    GAME_OVER = "game_over"
+    OWNER_CONFIRMATION_MISMATCH = "owner_confirmation_mismatch"
 
 
 TOP_LEVEL_FIELDS = frozenset(
@@ -57,10 +72,35 @@ class ReplayedGame:
     position: Position
     status: GameStatus
     last_action: AcceptedCommand | None
+    score: AreaScore | None = None
+    result: GameResult | None = None
 
     @property
     def revision(self) -> int:
         return self.record.revision
+
+    @property
+    def to_play(self) -> Stone | None:
+        if self.status is not GameStatus.ACTIVE:
+            return None
+        return self.position.to_play
+
+
+@dataclass(frozen=True, slots=True)
+class AcceptedStateTransition:
+    record: GameRecord
+    game: ReplayedGame
+
+
+@dataclass(frozen=True, slots=True)
+class RejectedStateTransition:
+    code: StateRejectionCode | RejectionCode
+    record: GameRecord
+    game: ReplayedGame
+
+
+StateTransition = AcceptedStateTransition | RejectedStateTransition
+
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -148,8 +188,13 @@ def replay_game(record: GameRecord) -> ReplayedGame:
     _validate_issue_ids(record)
     position = Position(board=Board.empty(record.board_size), to_play=Stone.BLACK)
     last_action: AcceptedCommand | None = None
+    status = GameStatus.ACTIVE
+    score: AreaScore | None = None
+    result_value: GameResult | None = None
 
     for accepted in record.moves:
+        if status is not GameStatus.ACTIVE:
+            raise InvalidState("historical command follows terminal command")
         if isinstance(accepted.command, Move):
             result = apply_move(position, accepted.command)
             if isinstance(result, RejectedMove):
@@ -160,19 +205,116 @@ def replay_game(record: GameRecord) -> ReplayedGame:
                 raise InvalidState("move replay returned an unsupported result")
             position = result.position
         elif isinstance(accepted.command, Pass):
-            if position.consecutive_passes:
-                raise InvalidState("two-pass completion is not supported in this phase")
             position = apply_pass(position).position
+            if position.consecutive_passes == 2:
+                if (
+                    last_action is None
+                    or not isinstance(last_action.command, Pass)
+                    or last_action.actor_id == accepted.actor_id
+                ):
+                    raise InvalidState(
+                        "consecutive terminal passes require different actors"
+                    )
+                score = score_area(position.board, record.komi_half_points)
+                result_value = score.result
+                status = GameStatus.FINISHED
         else:
-            raise InvalidState("resignation outcomes are not supported in this phase")
+            result_value = GameResult.resignation(position.to_play.opponent)
+            status = GameStatus.RESIGNED
         last_action = accepted
 
     return ReplayedGame(
         record=record,
         position=position,
-        status=GameStatus.ACTIVE,
+        status=status,
         last_action=last_action,
+        score=score,
+        result=result_value,
     )
+
+
+def append_command(
+    record: GameRecord,
+    accepted: AcceptedCommand,
+    repository_owner: str,
+) -> StateTransition:
+    if not isinstance(record, GameRecord) or not isinstance(
+        accepted,
+        AcceptedCommand,
+    ):
+        raise InvalidState("append requires a game and accepted command")
+
+    try:
+        record.validate_owner_sources(repository_owner)
+        if accepted.source is CommandSource.OWNER:
+            validate_owner_source(accepted, repository_owner)
+    except ModelError as error:
+        raise InvalidState(str(error)) from error
+
+    current = replay_game(record)
+    if current.status is not GameStatus.ACTIVE:
+        return RejectedStateTransition(
+            code=StateRejectionCode.GAME_OVER,
+            record=record,
+            game=current,
+        )
+
+    if isinstance(accepted.command, Pass) and current.position.consecutive_passes:
+        first_pass = current.last_action
+        if (
+            first_pass is None
+            or not isinstance(first_pass.command, Pass)
+            or first_pass.actor_id == accepted.actor_id
+        ):
+            return RejectedStateTransition(
+                code=StateRejectionCode.FINISH_REQUIRES_SECOND_ACTOR,
+                record=record,
+                game=current,
+            )
+
+    if isinstance(accepted.command, Move):
+        move_result = apply_move(current.position, accepted.command)
+        if isinstance(move_result, RejectedMove):
+            return RejectedStateTransition(
+                code=move_result.code,
+                record=record,
+                game=current,
+            )
+
+    updated = replace(record, moves=record.moves + (accepted,))
+    replayed = replay_game(updated)
+    return AcceptedStateTransition(record=updated, game=replayed)
+
+
+def append_owner_resignation(
+    record: GameRecord,
+    *,
+    repository_owner: str,
+    confirm_game: str,
+    confirm_color: Stone,
+) -> StateTransition:
+    current = replay_game(record)
+    if current.status is not GameStatus.ACTIVE:
+        return RejectedStateTransition(
+            code=StateRejectionCode.GAME_OVER,
+            record=record,
+            game=current,
+        )
+    if (
+        confirm_game != record.game_id
+        or confirm_color is not current.to_play
+    ):
+        return RejectedStateTransition(
+            code=StateRejectionCode.OWNER_CONFIRMATION_MISMATCH,
+            record=record,
+            game=current,
+        )
+    accepted = AcceptedCommand(
+        command=Resign(),
+        source=CommandSource.OWNER,
+        actor_login=repository_owner,
+    )
+    return append_command(record, accepted, repository_owner)
 
 
 def parse_game_state(
