@@ -214,6 +214,15 @@ hashes. The full automated standard-library suite passes all 126 tests.
 | APP-013 | I | Second pass from the first passer | `finish_requires_second_actor`; no tracked byte changes |
 | EXIT-001 | I | Accepted, duplicate, ignored, rejected, internal error | Exit 0, 0, 0, 2, and 1 |
 
+Phase 7 execution status: `ISSUE-001` through `ISSUE-014`, `APP-001`
+through `APP-013`, and `EXIT-001` pass across 27 new tests. Strict parsing
+accepts only the canonical v1 issue block, while application validation
+performs duplicate lookup before pause and stale checks. Accepted commands
+stage and replay-verify state, README, and any terminal archive outputs
+before allowlisted replacement. The workflow-event and local-simulation
+entry points return identical canonical results and output bytes. The full
+automated standard-library suite passes all 153 tests.
+
 ## Seeded, corruption, and reference checks — Phase 8
 
 | ID | Level | Scenario | Expected result |
