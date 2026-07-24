@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from .coordinates import Point
@@ -62,12 +62,22 @@ class Board:
         return self.cells[point.row * self.size + point.column]
 
 
+def position_key(board: Board) -> str:
+    if not isinstance(board, Board):
+        raise ModelError("position key requires a board")
+    stones = "".join("." if cell is None else cell.value for cell in board.cells)
+    return f"{board.size}:{stones}"
+
+
 @dataclass(frozen=True, slots=True)
 class Position:
     board: Board
     to_play: Stone
     black_captures: int = 0
     white_captures: int = 0
+    consecutive_passes: int = 0
+    last_move: Point | None = None
+    seen_position_keys: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         if not isinstance(self.board, Board):
@@ -77,6 +87,28 @@ class Position:
         for value in (self.black_captures, self.white_captures):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ModelError("capture totals must be non-negative integers")
+        if (
+            isinstance(self.consecutive_passes, bool)
+            or not isinstance(self.consecutive_passes, int)
+            or self.consecutive_passes < 0
+        ):
+            raise ModelError("consecutive passes must be a non-negative integer")
+        if self.last_move is not None and (
+            not isinstance(self.last_move, Point)
+            or self.last_move.row >= self.board.size
+            or self.last_move.column >= self.board.size
+        ):
+            raise ModelError("last move must be on the board")
+        if not isinstance(self.seen_position_keys, frozenset) or any(
+            not isinstance(key, str) for key in self.seen_position_keys
+        ):
+            raise ModelError("seen position keys must be immutable text")
+
+        current_key = position_key(self.board)
+        if not self.seen_position_keys:
+            object.__setattr__(self, "seen_position_keys", frozenset({current_key}))
+        elif current_key not in self.seen_position_keys:
+            raise ModelError("seen position keys must include the current board")
 
 
 @dataclass(frozen=True, slots=True)

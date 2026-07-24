@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Iterable
 
 from .coordinates import Point
-from .model import Board, Move, Position, Stone
+from .model import Board, Move, Position, Stone, position_key
 
 
 class RulesError(ValueError):
@@ -16,6 +16,7 @@ class RejectionCode(str, Enum):
     INVALID_COORDINATE = "invalid_coordinate"
     OCCUPIED = "occupied"
     SUICIDE = "suicide"
+    SUPERKO = "superko"
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +28,11 @@ class AcceptedMove:
 @dataclass(frozen=True, slots=True)
 class RejectedMove:
     code: RejectionCode
+    position: Position
+
+
+@dataclass(frozen=True, slots=True)
+class AcceptedPass:
     position: Position
 
 
@@ -133,6 +139,10 @@ def apply_move(position: Position, move: Move) -> MoveResult:
     if not liberties(resulting_board, own_group):
         return RejectedMove(RejectionCode.SUICIDE, position)
 
+    resulting_key = position_key(resulting_board)
+    if resulting_key in position.seen_position_keys:
+        return RejectedMove(RejectionCode.SUPERKO, position)
+
     captured_count = len(captured)
     black_captures = position.black_captures
     white_captures = position.white_captures
@@ -146,6 +156,25 @@ def apply_move(position: Position, move: Move) -> MoveResult:
         to_play=opponent,
         black_captures=black_captures,
         white_captures=white_captures,
+        consecutive_passes=0,
+        last_move=move.point,
+        seen_position_keys=position.seen_position_keys | {resulting_key},
     )
     ordered_captures = tuple(sorted(captured, key=lambda point: (point.row, point.column)))
     return AcceptedMove(position=next_position, captured=ordered_captures)
+
+
+def apply_pass(position: Position) -> AcceptedPass:
+    if not isinstance(position, Position):
+        raise RulesError("pass requires a position")
+    return AcceptedPass(
+        position=Position(
+            board=position.board,
+            to_play=position.to_play.opponent,
+            black_captures=position.black_captures,
+            white_captures=position.white_captures,
+            consecutive_passes=position.consecutive_passes + 1,
+            last_move=position.last_move,
+            seen_position_keys=position.seen_position_keys,
+        )
+    )

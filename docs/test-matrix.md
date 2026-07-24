@@ -86,6 +86,13 @@ adjacent on two sides is counted once. The full suite passes all 59 tests.
 | STATE-005 | U | Illegal move embedded in history | `invalid_state` |
 | STATE-006 | U | Non-canonical game ID, komi, or coordinate | `invalid_state` |
 
+Phase 4 local execution status: all `KO-*` and `STATE-*` cases pass across
+17 tests. The deterministic key is based only on board size and row-major
+cells; accepted placements extend immutable positional history, while passes
+retain it. Strict JSON loading, byte-canonical serialization, and replay of
+the checked-in example are covered. The full standard-library suite passes
+all 76 tests.
+
 ## Completion, scoring, archive, and SGF — Phase 5
 
 | ID | Level | Scenario | Expected result |
