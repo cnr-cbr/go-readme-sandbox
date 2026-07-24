@@ -1,0 +1,1 @@
+"""README Go domain package."""

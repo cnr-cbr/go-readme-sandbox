@@ -61,6 +61,11 @@ other move-transition behavior remain reserved for Phase 3.
 | TRANSITION-002 | U | Accepted play | Turn alternates |
 | TRANSITION-003 | U | Rejected play | Turn and every position field unchanged |
 
+Phase 3 local execution status: all `GROUP-*`, `CAPTURE-*`, `SUICIDE-*`,
+and `TRANSITION-*` cases pass across 22 rule tests. Additional symmetry and
+deduplication checks verify White capture totals and ensure a captured group
+adjacent on two sides is counted once. The full suite passes all 59 tests.
+
 ## Positional superko and replay — Phase 4
 
 | ID | Level | Scenario | Expected result |

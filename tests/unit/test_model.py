@@ -47,6 +47,10 @@ class BoardAndPositionTests(unittest.TestCase):
             board.cells[0] = Stone.BLACK  # type: ignore[index]
         with self.assertRaises(FrozenInstanceError):
             position.to_play = Stone.WHITE  # type: ignore[misc]
+        with self.assertRaises(ModelError):
+            Position(board=board, to_play=Stone.BLACK, black_captures=-1)
+        with self.assertRaises(ModelError):
+            Position(board=board, to_play=Stone.BLACK, white_captures=True)
 
     def test_board_reads_row_major_points(self) -> None:
         cells = (Stone.BLACK, Stone.WHITE) + (None,) * 79

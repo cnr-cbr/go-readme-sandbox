@@ -66,12 +66,17 @@ class Board:
 class Position:
     board: Board
     to_play: Stone
+    black_captures: int = 0
+    white_captures: int = 0
 
     def __post_init__(self) -> None:
         if not isinstance(self.board, Board):
             raise ModelError("position requires a board")
         if not isinstance(self.to_play, Stone):
             raise ModelError("position requires a player to move")
+        for value in (self.black_captures, self.white_captures):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ModelError("capture totals must be non-negative integers")
 
 
 @dataclass(frozen=True, slots=True)
