@@ -47,6 +47,28 @@ class CoordinateAndGeometryTests(unittest.TestCase):
             with self.subTest(point=point):
                 self.assertEqual(geometry, render_board.geometry_for(point))
 
+    def test_all_supported_board_sizes_use_canonical_columns_and_stars(
+        self,
+    ) -> None:
+        expected = {
+            9: (81, "A9", "J1", ("C7", "E5", "G3")),
+            13: (169, "A13", "N1", ("D10", "G7", "K4")),
+            19: (361, "A19", "T1", ("D16", "K10", "Q4")),
+        }
+
+        for size, (count, first, last, stars) in expected.items():
+            with self.subTest(size=size):
+                points = render_board.board_points(size)
+                self.assertEqual(len(points), count)
+                self.assertEqual(points[0], first)
+                self.assertEqual(points[-1], last)
+                self.assertFalse(any(point.startswith("I") for point in points))
+                for point in stars:
+                    self.assertEqual(
+                        render_board.geometry_for(point, size),
+                        "star",
+                    )
+
 
 class IssueLinkTests(unittest.TestCase):
     def test_move_url_has_exact_protocol_title_body_game_and_revision(self) -> None:
@@ -149,6 +171,39 @@ class MosaicRenderingTests(unittest.TestCase):
         self.assertNotIn("command%3A+resign", combined)
         self.assertNotIn("[README Go] Resign", combined)
 
+    def test_scale_comparison_has_static_stone_bearing_9_13_19_boards(
+        self,
+    ) -> None:
+        fixtures = render_board.scale_fixtures()
+
+        self.assertEqual(
+            tuple(fixture.size for fixture in fixtures),
+            (9, 13, 19),
+        )
+        for fixture in fixtures:
+            with self.subTest(size=fixture.size):
+                self.assertGreater(len(fixture.stones), 0)
+                markdown = render_board.render_mosaic(
+                    fixture,
+                    interactive=False,
+                )
+                self.assertEqual(
+                    markdown.count("<img "),
+                    fixture.size * fixture.size,
+                )
+                self.assertEqual(
+                    markdown.count("<br>"),
+                    fixture.size,
+                )
+                self.assertNotIn("<a href=", markdown)
+                self.assertIn("; last move", markdown)
+
+        document = render_board.render_documents()["mosaic.md"]
+        self.assertIn("Board-size scale comparison", document)
+        self.assertIn("9×9 · 270×270 px", document)
+        self.assertIn("13×13 · 390×390 px", document)
+        self.assertIn("19×19 · 570×570 px", document)
+
     def test_markdown_matches_checked_in_hash_snapshot(self) -> None:
         expected = json.loads(
             (SNAPSHOT_ROOT / "render-sha256.json").read_text(encoding="utf-8")
@@ -200,6 +255,16 @@ class AssetTests(unittest.TestCase):
 
         self.assertTrue(preview.startswith(b"\x89PNG\r\n\x1a\n"))
         self.assertEqual((270, 270), render_board.png_dimensions(preview))
+
+        for fixture in render_board.scale_fixtures():
+            with self.subTest(size=fixture.size):
+                expected = fixture.size * render_board.TILE_SIZE
+                self.assertEqual(
+                    (expected, expected),
+                    render_board.png_dimensions(
+                        render_board.preview_png(fixture)
+                    ),
+                )
 
     def test_asset_hashes_match_checked_in_snapshot(self) -> None:
         expected = json.loads(

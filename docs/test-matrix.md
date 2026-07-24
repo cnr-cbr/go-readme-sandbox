@@ -167,6 +167,9 @@ in KifuPad, satisfying `SGF-005`.
 | RENDER-009 | I | `render --check` on current outputs | Exit 0 with no writes |
 | RENDER-010 | I | Modify generated output | Check fails and reports stale path |
 | RENDER-011 | U/S | Active position | No public resignation link |
+| SCALE-001 | U | Enumerate 9×9, 13×13, and 19×19 prototype points | 81, 169, and 361 canonical coordinates with `I` skipped |
+| SCALE-002 | U/S | Render stone-bearing fixtures at all three sizes | Correct dimensions, size-specific stars, stones, and last markers |
+| SCALE-003 | U/M | Inspect static scale comparison on GitHub | 270 px, 390 px, and 570 px boards remain coherent without unexpected desktop wrapping |
 
 Phase 1 execution status: `SPIKE-001` through `SPIKE-006` and `ASSET-001`
 through `ASSET-003` pass. The published compact mosaic, independent links,
@@ -180,6 +183,13 @@ finished, and resigned rendering state. Active, one-pass, scored, and
 resigned sections have deterministic SHA-256 snapshots. The approved 50 PNG
 tiles are present at the production asset path and match their original
 hashes. The full automated standard-library suite passes all 126 tests.
+
+Scale-comparison extension status: `SCALE-001` and `SCALE-002` pass locally.
+The deterministic rendering-prototype page now includes static,
+stone-bearing 9×9, 13×13, and 19×19 mosaics using the same 30 px tiles,
+alongside the original interactive 9×9 fixtures. `SCALE-003` remains a
+manual GitHub rendering check before the initial prototype artifacts are
+removed.
 
 ## Issue parsing and application — Phase 7
 
@@ -243,6 +253,25 @@ automated standard-library suite passes all 153 tests.
 | DIFF-003 | U | Optional immediate-ko comparison | Same compatible rejection |
 | DIFF-004 | U | Superko, pass-after-ko, score, owner resignation, terminal cases | Explicitly skipped as incompatible |
 | DIFF-005 | U | No owner-supplied pinned checkout | Differential tests skipped, normal suite passes |
+
+Phase 8 execution status: `PROP-001` through `PROP-008`,
+`CORRUPT-001`, `CORRUPT-002`, `PERF-001`, and the `DIFF-*` policy pass
+across 11 new test methods. Seven deterministic tests execute normally and
+four reference-engine cases are explicitly skipped: no owner-supplied pinned
+checkout exists, and project-specific superko, completion, scoring,
+resignation, and terminal behavior are intentionally outside a compatible
+comparison.
+
+The seeded corpus runs 64 fixed 5×5 rules simulations and 16 fixed 9×9
+canonical-history simulations. It checks finite completion, replay and
+serialization equality, surviving liberties, positional uniqueness, turn
+changes, capture removal, and rejection immutability after every applicable
+action. Fixed corruption corpora cover 25 state mutations and 14 event
+mutations without partial output or input echoing. A local 120-action 19×19
+probe measured approximately 0.0043 seconds for replay and 0.0122 seconds
+for full legal-point enumeration, below the 2-second investigation guide.
+The full automated standard-library suite passes all 164 tests with four
+documented skips.
 
 ## Workflow and live sandbox — Phase 9
 

@@ -12,8 +12,31 @@ from urllib.parse import urlencode
 
 
 BOARD_SIZE = 9
-COLUMNS = ("A", "B", "C", "D", "E", "F", "G", "H", "J")
-STAR_POINTS = frozenset({"C3", "C7", "E5", "G3", "G7"})
+SUPPORTED_BOARD_SIZES = (9, 13, 19)
+GO_COLUMNS = tuple(
+    letter
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    if letter != "I"
+)
+COLUMNS = GO_COLUMNS[:BOARD_SIZE]
+STAR_POINTS_BY_SIZE = {
+    9: frozenset({"C3", "C7", "E5", "G3", "G7"}),
+    13: frozenset({"D4", "D10", "G7", "K4", "K10"}),
+    19: frozenset(
+        {
+            "D4",
+            "D10",
+            "D16",
+            "K4",
+            "K10",
+            "K16",
+            "Q4",
+            "Q10",
+            "Q16",
+        }
+    ),
+}
+STAR_POINTS = STAR_POINTS_BY_SIZE[BOARD_SIZE]
 REPOSITORY = "cnr-cbr/go-readme-sandbox"
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/new"
 ASSET_PREFIX = "assets/readme-go/v1"
@@ -51,6 +74,7 @@ class BoardFixture:
     game_id: str
     revision: int
     to_play: str
+    size: int = BOARD_SIZE
     stones: tuple[tuple[str, str], ...] = ()
     unavailable_points: tuple[str, ...] = ()
     last_move: str | None = None
@@ -61,7 +85,7 @@ class BoardFixture:
         unavailable = set(self.unavailable_points)
         return tuple(
             point
-            for point in board_points()
+            for point in board_points(self.size)
             if point not in occupied and point not in unavailable
         )
 
@@ -69,41 +93,63 @@ class BoardFixture:
         return dict(self.stones).get(point)
 
 
-def board_points() -> tuple[str, ...]:
+def columns_for(size: int) -> tuple[str, ...]:
+    if size not in SUPPORTED_BOARD_SIZES:
+        raise ValueError(f"unsupported board size: {size!r}")
+    return GO_COLUMNS[:size]
+
+
+def board_points(size: int = BOARD_SIZE) -> tuple[str, ...]:
     return tuple(
         f"{column}{row}"
-        for row in range(BOARD_SIZE, 0, -1)
-        for column in COLUMNS
+        for row in range(size, 0, -1)
+        for column in columns_for(size)
     )
 
 
-def _point_indices(point: str) -> tuple[int, int]:
-    if len(point) != 2 or point[0] not in COLUMNS or point[1] not in "123456789":
-        raise ValueError(f"invalid 9x9 Go coordinate: {point!r}")
-    column = COLUMNS.index(point[0])
-    row = BOARD_SIZE - int(point[1])
+def _point_indices(
+    point: str,
+    size: int = BOARD_SIZE,
+) -> tuple[int, int]:
+    columns = columns_for(size)
+    if not isinstance(point, str) or len(point) < 2:
+        raise ValueError(f"invalid {size}x{size} Go coordinate: {point!r}")
+    column_text = point[0]
+    row_text = point[1:]
+    if (
+        column_text not in columns
+        or not row_text.isascii()
+        or not row_text.isdigit()
+        or (len(row_text) > 1 and row_text.startswith("0"))
+    ):
+        raise ValueError(f"invalid {size}x{size} Go coordinate: {point!r}")
+    row_number = int(row_text)
+    if not 1 <= row_number <= size:
+        raise ValueError(f"invalid {size}x{size} Go coordinate: {point!r}")
+    column = columns.index(column_text)
+    row = size - row_number
     return row, column
 
 
-def geometry_for(point: str) -> str:
-    row, column = _point_indices(point)
+def geometry_for(point: str, size: int = BOARD_SIZE) -> str:
+    row, column = _point_indices(point, size)
     if row == 0 and column == 0:
         return "corner_nw"
-    if row == 0 and column == BOARD_SIZE - 1:
+    if row == 0 and column == size - 1:
         return "corner_ne"
-    if row == BOARD_SIZE - 1 and column == 0:
+    if row == size - 1 and column == 0:
         return "corner_sw"
-    if row == BOARD_SIZE - 1 and column == BOARD_SIZE - 1:
+    if row == size - 1 and column == size - 1:
         return "corner_se"
     if row == 0:
         return "edge_n"
-    if column == BOARD_SIZE - 1:
+    if column == size - 1:
         return "edge_e"
-    if row == BOARD_SIZE - 1:
+    if row == size - 1:
         return "edge_s"
     if column == 0:
         return "edge_w"
-    if point in STAR_POINTS:
+    if point in STAR_POINTS_BY_SIZE[size]:
         return "star"
     return "interior"
 
@@ -137,13 +183,57 @@ def midgame_fixture() -> BoardFixture:
     )
 
 
+def scale_fixtures() -> tuple[BoardFixture, ...]:
+    return (
+        midgame_fixture(),
+        BoardFixture(
+            slug="scale-13",
+            title="13×13 scale board",
+            game_id="render-scale-13",
+            revision=5,
+            to_play="White",
+            size=13,
+            stones=(
+                ("D10", "Black"),
+                ("E10", "White"),
+                ("G7", "Black"),
+                ("H7", "White"),
+                ("K4", "Black"),
+            ),
+            last_move="K4",
+        ),
+        BoardFixture(
+            slug="scale-19",
+            title="19×19 scale board",
+            game_id="render-scale-19",
+            revision=9,
+            to_play="White",
+            size=19,
+            stones=(
+                ("D16", "Black"),
+                ("E16", "White"),
+                ("Q16", "Black"),
+                ("P16", "White"),
+                ("K10", "Black"),
+                ("L10", "White"),
+                ("D4", "Black"),
+                ("E4", "White"),
+                ("Q4", "Black"),
+            ),
+            last_move="Q4",
+        ),
+    )
+
+
 def issue_url(command: str, fixture: BoardFixture) -> str:
+    if fixture.size != BOARD_SIZE:
+        raise ValueError("public rendering prototype links require 9x9")
     if command == "pass":
         title = "[README Go] Pass"
         instruction = "Submit this issue unchanged to pass."
     elif command.startswith("move "):
         point = command.removeprefix("move ")
-        _point_indices(point)
+        _point_indices(point, fixture.size)
         title = f"[README Go] Move {point}"
         instruction = "Submit this issue unchanged to play the move shown above."
     else:
@@ -341,15 +431,19 @@ def _content_for_point(point: str, fixture: BoardFixture) -> str:
 
 
 def preview_png(fixture: BoardFixture) -> bytes:
-    width = TILE_SIZE * BOARD_SIZE
-    height = TILE_SIZE * BOARD_SIZE
+    width = TILE_SIZE * fixture.size
+    height = TILE_SIZE * fixture.size
     board = bytearray(width * height * 3)
 
-    for board_row, row in enumerate(range(BOARD_SIZE, 0, -1)):
-        for board_column, column in enumerate(COLUMNS):
+    for board_row, row in enumerate(
+        range(fixture.size, 0, -1)
+    ):
+        for board_column, column in enumerate(
+            columns_for(fixture.size)
+        ):
             point = f"{column}{row}"
             _tile_width, _tile_height, tile = tile_rgb(
-                geometry_for(point),
+                geometry_for(point, fixture.size),
                 _content_for_point(point, fixture),
             )
             for tile_row in range(TILE_SIZE):
@@ -369,10 +463,12 @@ def _cell_html(
     point: str,
     fixture: BoardFixture,
     asset_prefix: str,
+    *,
+    interactive: bool,
 ) -> str:
     stone = fixture.stone_at(point)
     last = point == fixture.last_move
-    geometry = geometry_for(point)
+    geometry = geometry_for(point, fixture.size)
 
     if stone:
         content = _content_for_point(point, fixture)
@@ -385,6 +481,8 @@ def _cell_html(
     asset = f"{asset_prefix}/{asset_filename(geometry, 'empty')}"
     if point in fixture.unavailable_points:
         return _image_html(asset, f"Unavailable point {point}")
+    if not interactive:
+        return _image_html(asset, f"Empty point {point}")
 
     alt = f"Play {fixture.to_play} at {point}"
     image = _image_html(asset, alt)
@@ -404,52 +502,88 @@ def _image_html(asset: str, alt: str) -> str:
 def render_mosaic(
     fixture: BoardFixture,
     asset_prefix: str = ASSET_PREFIX,
+    *,
+    interactive: bool = True,
 ) -> str:
     lines = []
-    for row in range(BOARD_SIZE, 0, -1):
+    for row in range(fixture.size, 0, -1):
         cells = (
-            _cell_html(f"{column}{row}", fixture, asset_prefix)
-            for column in COLUMNS
+            _cell_html(
+                f"{column}{row}",
+                fixture,
+                asset_prefix,
+                interactive=interactive,
+            )
+            for column in columns_for(fixture.size)
         )
         lines.append("".join(cells) + "<br>")
     return "\n".join(lines)
 
 
-def _fixture_section(fixture: BoardFixture) -> str:
+def _fixture_section(
+    fixture: BoardFixture,
+    *,
+    heading: str = "##",
+    interactive: bool = True,
+) -> str:
     unavailable = len(fixture.unavailable_points)
+    pixels = fixture.size * TILE_SIZE
     note = (
-        f"{fixture.to_play} to play · revision {fixture.revision} · "
-        f"{len(fixture.legal_points)} linked points"
+        f"{fixture.size}×{fixture.size} · {pixels}×{pixels} px · "
+        f"{len(fixture.stones)} stones"
     )
-    if unavailable:
-        note += f" · {unavailable} deliberately unavailable"
+    if interactive:
+        note += (
+            f" · {fixture.to_play} to play · revision "
+            f"{fixture.revision} · "
+            f"{len(fixture.legal_points)} linked points"
+        )
+        if unavailable:
+            note += f" · {unavailable} deliberately unavailable"
+    else:
+        note += " · static scale preview"
 
-    return "\n".join(
-        [
-            f"## {fixture.title} fixture",
-            "",
-            note,
-            "",
-            render_mosaic(fixture),
-            "",
-            f"[Pass / propose finish]({issue_url('pass', fixture)})",
-        ]
-    )
+    lines = [
+        f"{heading} {fixture.title} fixture",
+        "",
+        note,
+        "",
+        render_mosaic(fixture, interactive=interactive),
+    ]
+    if interactive:
+        lines.extend(
+            [
+                "",
+                f"[Pass / propose finish]({issue_url('pass', fixture)})",
+            ]
+        )
+    return "\n".join(lines)
 
 
 def _mosaic_document() -> str:
+    scale_sections: list[str] = []
+    for fixture in scale_fixtures():
+        scale_sections.extend(
+            [
+                "",
+                _fixture_section(
+                    fixture,
+                    heading="###",
+                    interactive=False,
+                ),
+            ]
+        )
     return (
         "\n".join(
             [
                 "# Compact linked-image mosaic",
                 "",
-                "Nine adjacent image rows separated by `<br>`. Every tile uses "
-                'HTML `align="top"` to suppress GitHub’s inline-image baseline gap. '
-                "Columns run `A B C D E F G H J`; rows run `9` at the top to `1` "
-                "at the bottom.",
+                "Adjacent image rows are separated by `<br>`. Every tile uses "
+                'HTML `align="top"` to suppress GitHub’s inline-image baseline '
+                "gap. Coordinates use standard Go columns with `I` skipped.",
                 "",
-                "> Rendering spike only: links open correctly formed GitHub issues, "
-                "but no workflow processes them yet. Do not submit them during Phase 1.",
+                "> Rendering prototype only: links open correctly formed GitHub "
+                "issues, but no workflow processes them yet. Do not submit them.",
                 "",
                 _fixture_section(empty_fixture()),
                 "",
@@ -457,6 +591,13 @@ def _mosaic_document() -> str:
                 "",
                 "The two deliberately unavailable midgame points demonstrate that "
                 "legality is represented by absence of an outer link.",
+                "",
+                "## Board-size scale comparison",
+                "",
+                "Static stone-bearing mosaics use the same 30 px tiles at all three "
+                "schema-supported sizes. They are visual scale checks only; public "
+                "play remains restricted to 9×9.",
+                *scale_sections,
             ]
         )
         + "\n"
@@ -464,21 +605,22 @@ def _mosaic_document() -> str:
 
 
 def _index_document() -> str:
-    return """# README Go rendering spike
+    return """# README Go rendering prototype
 
-This Phase 1 spike validates a compact linked-image mosaic that makes every
-legal 9×9 intersection an independent link:
+This rendering prototype validates a compact linked-image mosaic that makes
+every legal 9×9 intersection an independent link:
 
 [Open the linked-image mosaic](mosaic.md).
 
-The page includes an empty board and a hard-coded midgame board. The midgame
-fixture includes stones, a restrained last-move marker, legal empty points,
-and empty points with no link. Raw HTML image alignment removes GitHub's
-default inline-image row gap. The assets are generated from standard-library
-code and contain no timestamps or metadata.
+The page includes interactive empty and midgame 9×9 fixtures plus static,
+stone-bearing 9×9, 13×13, and 19×19 boards for scale comparison. The midgame
+fixture includes a restrained last-move marker, legal empty points, and empty
+points with no link. Raw HTML image alignment removes GitHub's default
+inline-image row gap. The assets are generated from standard-library code and
+contain no timestamps or metadata.
 
 The Issue links are protocol-realistic but rendering-only. No workflow
-processes them in Phase 1, so please inspect without submitting.
+processes them yet, so please inspect without submitting.
 
 ## Manual GitHub acceptance gate
 
@@ -492,6 +634,8 @@ processes them in Phase 1, so please inspect without submitting.
 - [ ] Images work in current Firefox, Chrome, and Safari.
 - [ ] Keyboard focus and alt text make legal actions understandable.
 - [ ] Corners, edges, star points, stones, and last-move marker are correct.
+- [ ] 9×9, 13×13, and 19×19 footprints communicate the expected scale.
+- [ ] The 570 px 19×19 mosaic does not unexpectedly wrap on desktop.
 
 ## Reproduce locally
 
