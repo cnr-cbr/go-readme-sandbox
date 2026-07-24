@@ -33,6 +33,11 @@ Legend:
 | SOURCE-002 | U | Owner-sourced resignation by configured owner | Accepted metadata shape |
 | SOURCE-003 | U | Issue resignation, owner move/pass, wrong owner, or forbidden IDs | `invalid_state` |
 
+Phase 2 local execution status: all `COORD-*`, `MODEL-*`, `CONFIG-*`, and
+`SOURCE-*` cases pass across 22 unit tests. The package contains coordinate,
+immutable model, and trusted-configuration foundations only; capture and
+other move-transition behavior remain reserved for Phase 3.
+
 ## Groups, liberties, capture, and suicide — Phase 3
 
 | ID | Level | Scenario | Expected result |
@@ -142,11 +147,10 @@ Legend:
 | RENDER-010 | I | Modify generated output | Check fails and reports stale path |
 | RENDER-011 | U/S | Active position | No public resignation link |
 
-Phase 1 local execution status: `SPIKE-001` through `SPIKE-004` and
-`ASSET-001` through `ASSET-003` pass in the Python 3.12 suite. The assembled
-midgame board also passed local visual inspection. `SPIKE-005` and
-the manual portion of `SPIKE-006` remain checks in the published sandbox;
-`SPIKE-007` is conditional on the selected mosaic failing.
+Phase 1 execution status: `SPIKE-001` through `SPIKE-006` and `ASSET-001`
+through `ASSET-003` pass. The published compact mosaic, independent links,
+top-aligned rows, and assembled midgame board passed owner inspection.
+`SPIKE-007` is not applicable because the selected mosaic passed.
 
 ## Issue parsing and application — Phase 7
 

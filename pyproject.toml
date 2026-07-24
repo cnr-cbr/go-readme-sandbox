@@ -1,0 +1,16 @@
+[project]
+name = "readme-go"
+version = "0.1.0"
+description = "A deterministic Go game rendered in a GitHub profile README"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.readme-go]
+repository = "cnr-cbr/go-readme-sandbox"
+profile_url = "https://github.com/cnr-cbr/go-readme-sandbox"
+accepting_moves = true
+asset_version = "v1"
