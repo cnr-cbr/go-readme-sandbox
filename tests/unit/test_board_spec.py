@@ -12,7 +12,7 @@ class BoardSpecificationTests(unittest.TestCase):
     def test_supported_sizes_define_dimensions_columns_and_stars(self) -> None:
         expected = {
             9: (30, 270, 9, 5),
-            13: (24, 312, 13, 9),
+            13: (24, 312, 13, 5),
             19: (24, 456, 19, 9),
         }
 
@@ -31,6 +31,30 @@ class BoardSpecificationTests(unittest.TestCase):
                         0 <= row < size and 0 <= column < size
                         for row, column in spec.star_points
                     )
+                )
+
+    def test_star_points_match_supported_board_layouts(self) -> None:
+        expected = {
+            9: {(2, 2), (2, 6), (4, 4), (6, 2), (6, 6)},
+            13: {(3, 3), (3, 9), (6, 6), (9, 3), (9, 9)},
+            19: {
+                (3, 3),
+                (3, 9),
+                (3, 15),
+                (9, 3),
+                (9, 9),
+                (9, 15),
+                (15, 3),
+                (15, 9),
+                (15, 15),
+            },
+        }
+
+        for size, star_points in expected.items():
+            with self.subTest(size=size):
+                self.assertEqual(
+                    board_spec(size).star_points,
+                    frozenset(star_points),
                 )
 
     def test_unknown_or_boolean_sizes_are_rejected(self) -> None:

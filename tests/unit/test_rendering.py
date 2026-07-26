@@ -135,7 +135,7 @@ class LinkAndLegalityTests(unittest.TestCase):
     def test_all_board_sizes_use_native_assets_and_complete_links(self) -> None:
         cases = {
             9: (30, 81, 5),
-            13: (24, 169, 9),
+            13: (24, 169, 5),
             19: (24, 361, 9),
         }
 

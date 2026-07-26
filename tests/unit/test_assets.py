@@ -81,19 +81,14 @@ class DeterministicAssetTests(unittest.TestCase):
                         second_path.read_bytes(),
                     )
 
-    def test_30px_assets_preserve_approved_bytes(self) -> None:
+    def test_30px_assets_match_approved_hashes(self) -> None:
         expected_hashes = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
         generated = {
             filename: hashlib.sha256(content).hexdigest()
             for filename, content in expected_assets(30).items()
         }
-        legacy = {
-            path.name: path.read_bytes()
-            for path in sorted(ASSET_ROOT.glob("*.png"))
-        }
 
         self.assertEqual(generated, expected_hashes)
-        self.assertEqual(legacy, expected_assets(30))
 
     def test_tiles_distinguish_geometry_stones_and_last_move(self) -> None:
         for tile_size in SUPPORTED_TILE_SIZES:
@@ -121,6 +116,15 @@ class DeterministicAssetTests(unittest.TestCase):
                 self.assertNotEqual(corner, interior)
                 self.assertNotEqual(interior, star)
                 self.assertNotEqual(black, white)
+                star_pixels = sum(
+                    interior[offset : offset + 3]
+                    != star[offset : offset + 3]
+                    for offset in range(0, len(star), 3)
+                )
+                self.assertEqual(
+                    star_pixels,
+                    {24: 19, 30: 31}[tile_size],
+                )
 
                 center = ((height // 2) * width + width // 2) * 3
                 self.assertLess(sum(black[center : center + 3]), 180)

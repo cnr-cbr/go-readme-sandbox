@@ -51,13 +51,9 @@ BOARD_SPECS: Mapping[int, BoardSpec] = MappingProxyType(
             cell_size=24,
             star_points=_stars(
                 (3, 3),
-                (3, 6),
                 (3, 9),
-                (6, 3),
                 (6, 6),
-                (6, 9),
                 (9, 3),
-                (9, 6),
                 (9, 9),
             ),
         ),

@@ -8,6 +8,7 @@ import zlib
 
 SUPPORTED_TILE_SIZES = (24, 30)
 SUPERSAMPLE = 3
+STAR_POINT_RADIUS = 10
 GEOMETRIES = (
     "corner_nw",
     "corner_ne",
@@ -127,7 +128,7 @@ def _supersampled_tile(
             size,
             center,
             center,
-            _scaled(7, tile_size),
+            _scaled(STAR_POINT_RADIUS, tile_size),
             GRID_COLOR,
         )
 
