@@ -32,10 +32,12 @@ from readme_go.state import ReplayedGame, replay_game
 
 
 CONFIG = ProjectConfig(
+    schema_version=1,
     repository="cnr-cbr/go-readme-sandbox",
-    profile_url="https://github.com/cnr-cbr/go-readme-sandbox",
+    board_size=9,
+    komi="7.5",
+    ruleset="readme-go-area-psk-v1",
     accepting_moves=True,
-    asset_version="v1",
 )
 SNAPSHOT_ROOT = Path(__file__).parent / "snapshots"
 
@@ -65,12 +67,30 @@ def owner_resign() -> AcceptedCommand:
     )
 
 
-def record(*moves: AcceptedCommand) -> GameRecord:
+def record(
+    *moves: AcceptedCommand,
+    board_size: int = 9,
+) -> GameRecord:
     return GameRecord(
         game_id="render-001",
-        board_size=9,
+        board_size=board_size,
         komi="7.5",
         moves=moves,
+    )
+
+
+def config_for(
+    board_size: int,
+    *,
+    accepting_moves: bool = True,
+) -> ProjectConfig:
+    return ProjectConfig(
+        schema_version=1,
+        repository=CONFIG.repository,
+        board_size=board_size,
+        komi="7.5",
+        ruleset="readme-go-area-psk-v1",
+        accepting_moves=accepting_moves,
     )
 
 
@@ -111,6 +131,35 @@ class LinkAndLegalityTests(unittest.TestCase):
         self.assertEqual(markdown.count("/issues/new?"), 81)
         self.assertEqual(markdown.count('align="top"'), 81)
         self.assertEqual(markdown.count("<br>"), 9)
+
+    def test_all_board_sizes_use_native_assets_and_complete_links(self) -> None:
+        cases = {
+            9: (30, 81, 5),
+            13: (24, 169, 9),
+            19: (24, 361, 9),
+        }
+
+        for size, (cell_size, point_count, star_count) in cases.items():
+            with self.subTest(size=size):
+                config = config_for(size)
+                game = replay_game(record(board_size=size))
+                markdown = render_board(game, config)
+
+                self.assertEqual(len(legal_points(game)), point_count)
+                self.assertEqual(markdown.count("<a href="), point_count)
+                self.assertEqual(markdown.count("<br>"), size)
+                self.assertEqual(
+                    markdown.count(
+                        f'width="{cell_size}" height="{cell_size}"'
+                    ),
+                    point_count,
+                )
+                self.assertEqual(
+                    markdown.count(
+                        f"assets/readme-go/v1/{cell_size}/star-empty.png"
+                    ),
+                    star_count,
+                )
 
     def test_occupied_suicide_and_superko_points_have_no_move_link(self) -> None:
         occupied_game = replay_game(
@@ -220,6 +269,16 @@ class GameSectionTests(unittest.TestCase):
         self.assertIn("<details>", markdown)
         self.assertNotIn("resign", markdown.lower())
 
+    def test_rules_copy_uses_game_settings(self) -> None:
+        config = config_for(13)
+        game = replay_game(record(board_size=13))
+
+        markdown = render_game_section(game, config)
+
+        self.assertIn("This 13×13 game uses area scoring, 7.5 komi", markdown)
+        self.assertIn("`readme-go-area-psk-v1`", markdown)
+        self.assertNotIn("This 9×9 game", markdown)
+
     def test_one_pass_section_names_passer_warns_and_offers_confirmation(self) -> None:
         current = active_midgame()
         one_pass = GameRecord(
@@ -274,10 +333,12 @@ class GameSectionTests(unittest.TestCase):
 
     def test_paused_active_game_has_no_public_controls(self) -> None:
         paused = ProjectConfig(
+            schema_version=CONFIG.schema_version,
             repository=CONFIG.repository,
-            profile_url=CONFIG.profile_url,
+            board_size=CONFIG.board_size,
+            komi=CONFIG.komi,
+            ruleset=CONFIG.ruleset,
             accepting_moves=False,
-            asset_version=CONFIG.asset_version,
         )
 
         markdown = render_game_section(replay_game(record()), paused)

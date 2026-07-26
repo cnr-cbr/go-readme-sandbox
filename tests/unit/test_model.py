@@ -16,7 +16,6 @@ from readme_go.model import (
     Resign,
     Stone,
     canonical_komi,
-    require_public_board,
     validate_owner_source,
 )
 
@@ -79,20 +78,22 @@ class GameRecordTests(unittest.TestCase):
                 )
                 self.assertEqual(expected_revision, game.revision)
 
-    def test_schema_supports_future_sizes_but_public_game_requires_9x9(self) -> None:
-        require_public_board(
-            GameRecord(game_id="sandbox-9", board_size=9, komi="7.5")
-        )
-
-        for size in (13, 19):
+    def test_game_record_supports_all_public_board_sizes(self) -> None:
+        for size in (9, 13, 19):
             with self.subTest(size=size):
                 game = GameRecord(
                     game_id=f"sandbox-{size}",
                     board_size=size,
                     komi="7.5",
                 )
-                with self.assertRaises(ModelError):
-                    require_public_board(game)
+                self.assertEqual(game.board_size, size)
+
+        with self.assertRaises(ModelError):
+            GameRecord(
+                game_id="sandbox-11",
+                board_size=11,
+                komi="7.5",
+            )
 
     def test_komi_accepts_only_canonical_integer_or_half_point_text(self) -> None:
         self.assertEqual(("7", 14), canonical_komi("7"))

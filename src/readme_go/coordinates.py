@@ -2,9 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
-SUPPORTED_BOARD_SIZES = frozenset({9, 13, 19})
-GO_COLUMNS = tuple(letter for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if letter != "I")
+from .board_spec import BoardSpecError, board_spec
 
 
 class CoordinateError(ValueError):
@@ -29,9 +27,10 @@ class Point:
 
 
 def _columns(size: int) -> tuple[str, ...]:
-    if isinstance(size, bool) or size not in SUPPORTED_BOARD_SIZES:
-        raise CoordinateError(f"unsupported board size: {size!r}")
-    return GO_COLUMNS[:size]
+    try:
+        return board_spec(size).columns
+    except BoardSpecError as error:
+        raise CoordinateError(str(error)) from error
 
 
 def format_coordinate(point: Point, size: int) -> str:

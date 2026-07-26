@@ -26,7 +26,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=REPOSITORY_ROOT)
     arguments = parser.parse_args()
 
-    config = load_project_config(arguments.root / "pyproject.toml")
+    config = load_project_config(arguments.root / "readme-go.toml")
     title = (
         "[README Go] Pass"
         if arguments.command == "pass"

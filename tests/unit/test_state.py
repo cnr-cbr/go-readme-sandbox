@@ -6,7 +6,7 @@ from pathlib import Path
 import unittest
 
 from readme_go.coordinates import Point
-from readme_go.model import GameStatus, Pass, Stone
+from readme_go.model import GameRecord, GameStatus, Pass, Stone
 from readme_go.state import (
     InvalidState,
     load_game_state,
@@ -146,6 +146,31 @@ class CanonicalStateTests(unittest.TestCase):
 
         with self.assertRaises(InvalidState):
             parse_game_state(encoded(document), REPOSITORY_OWNER)
+
+    def test_supported_board_sizes_round_trip_and_replay(self) -> None:
+        for size in (9, 13, 19):
+            with self.subTest(size=size):
+                record = GameRecord(
+                    game_id=f"state-{size}",
+                    board_size=size,
+                    komi="7.5",
+                )
+                serialized = serialize_game_state(
+                    record,
+                    REPOSITORY_OWNER,
+                )
+                parsed = parse_game_state(
+                    serialized,
+                    REPOSITORY_OWNER,
+                )
+                replayed = replay_game(parsed)
+
+                self.assertEqual(parsed, record)
+                self.assertEqual(replayed.position.board.size, size)
+                self.assertEqual(
+                    len(replayed.position.board.cells),
+                    size * size,
+                )
 
 
 if __name__ == "__main__":

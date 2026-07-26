@@ -15,21 +15,24 @@ from readme_go.state import serialize_game_state
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 PYTHON = os.environ.get("README_GO_TEST_PYTHON", "python3")
 CONFIG = ProjectConfig(
+    schema_version=1,
     repository="cnr-cbr/go-readme-sandbox",
-    profile_url="https://github.com/cnr-cbr/go-readme-sandbox",
+    board_size=9,
+    komi="7.5",
+    ruleset="readme-go-area-psk-v1",
     accepting_moves=True,
-    asset_version="v1",
 )
 
 
 def initialize(root: Path) -> None:
     (root / "game" / "archive").mkdir(parents=True)
-    (root / "pyproject.toml").write_text(
-        "[tool.readme-go]\n"
+    (root / "readme-go.toml").write_text(
+        "schema_version = 1\n"
         f'repository = "{CONFIG.repository}"\n'
-        f'profile_url = "{CONFIG.profile_url}"\n'
-        "accepting_moves = true\n"
-        f'asset_version = "{CONFIG.asset_version}"\n',
+        f"board_size = {CONFIG.board_size}\n"
+        f'komi = "{CONFIG.komi}"\n'
+        f'ruleset = "{CONFIG.ruleset}"\n'
+        "accepting_moves = true\n",
         encoding="utf-8",
     )
     (root / "game" / "current.json").write_bytes(

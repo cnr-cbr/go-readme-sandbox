@@ -25,10 +25,12 @@ from readme_go.state import serialize_game_state
 
 
 CONFIG = ProjectConfig(
+    schema_version=1,
     repository="cnr-cbr/go-readme-sandbox",
-    profile_url="https://github.com/cnr-cbr/go-readme-sandbox",
+    board_size=9,
+    komi="7.5",
+    ruleset="readme-go-area-psk-v1",
     accepting_moves=True,
-    asset_version="v1",
 )
 
 
@@ -86,12 +88,13 @@ class ApplicationTests(unittest.TestCase):
             parents=True,
             exist_ok=True,
         )
-        (self.root / "pyproject.toml").write_text(
-            "[tool.readme-go]\n"
+        (self.root / "readme-go.toml").write_text(
+            "schema_version = 1\n"
             f'repository = "{CONFIG.repository}"\n'
-            f'profile_url = "{CONFIG.profile_url}"\n'
-            f"accepting_moves = {str(accepting_moves).lower()}\n"
-            f'asset_version = "{CONFIG.asset_version}"\n',
+            f"board_size = {record.board_size}\n"
+            f'komi = "{record.komi}"\n'
+            f'ruleset = "{record.ruleset}"\n'
+            f"accepting_moves = {str(accepting_moves).lower()}\n",
             encoding="utf-8",
         )
         (self.root / "game" / "current.json").write_bytes(
@@ -129,6 +132,56 @@ class ApplicationTests(unittest.TestCase):
         self.assertNotEqual(readme, before_readme)
         self.assertIn(b"White to play", readme)
         self.assertIn(b"@octocat played D4", readme)
+
+    def test_valid_move_processes_all_supported_board_sizes(self) -> None:
+        for size, coordinate in ((9, "J9"), (13, "N13"), (19, "T19")):
+            with self.subTest(size=size):
+                self._write_project(
+                    GameRecord("sandbox-001", size, "7.5")
+                )
+                result = process_issue_event(
+                    self.root,
+                    issue_event(f"move {coordinate}"),
+                )
+
+                self.assertEqual(result.outcome, OutcomeKind.ACCEPTED)
+                state = json.loads(
+                    (
+                        self.root / "game" / "current.json"
+                    ).read_text("utf-8")
+                )
+                self.assertEqual(
+                    state["moves"][0]["coordinate"],
+                    coordinate,
+                )
+                readme = (self.root / "README.md").read_bytes()
+                cell_size = 30 if size == 9 else 24
+                self.assertIn(
+                    f'width="{cell_size}"'.encode(),
+                    readme,
+                )
+                self.assertEqual(readme.count(b"<br>"), size)
+
+    def test_state_settings_must_match_configuration(self) -> None:
+        self._write_project(GameRecord("sandbox-001", 13, "7.5"))
+        config_path = self.root / "readme-go.toml"
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8").replace(
+                "board_size = 13",
+                "board_size = 19",
+            ),
+            encoding="utf-8",
+        )
+        before = self._snapshot()
+
+        result = process_issue_event(
+            self.root,
+            issue_event("move T19"),
+        )
+
+        self.assertEqual(result.outcome, OutcomeKind.ERROR)
+        self.assertEqual(result.code, ApplicationCode.INVALID_STATE)
+        self.assertEqual(self._snapshot(), before)
 
     def test_stale_game_and_revision_are_rejected_without_writes(self) -> None:
         for event, code in (

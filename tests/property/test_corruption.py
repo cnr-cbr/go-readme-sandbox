@@ -74,12 +74,13 @@ def valid_record() -> GameRecord:
 
 def initialize_project(root: Path, state: bytes) -> None:
     (root / "game" / "archive").mkdir(parents=True)
-    (root / "pyproject.toml").write_text(
-        "[tool.readme-go]\n"
+    (root / "readme-go.toml").write_text(
+        "schema_version = 1\n"
         f'repository = "{REPOSITORY}"\n'
-        'profile_url = "https://github.com/cnr-cbr/go-readme-sandbox"\n'
-        "accepting_moves = true\n"
-        'asset_version = "v1"\n',
+        "board_size = 9\n"
+        'komi = "7.5"\n'
+        'ruleset = "readme-go-area-psk-v1"\n'
+        "accepting_moves = true\n",
         encoding="utf-8",
     )
     (root / "game" / "current.json").write_bytes(state)

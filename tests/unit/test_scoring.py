@@ -26,6 +26,17 @@ class AreaScoringTests(unittest.TestCase):
         self.assertEqual(score.white_total_half_points, 15)
         self.assertEqual(score.result.sgf_value, "W+7.5")
 
+    def test_supported_board_sizes_score_all_intersections(self) -> None:
+        for size in (9, 13, 19):
+            with self.subTest(size=size):
+                score = score_area(
+                    Board.empty(size),
+                    komi_half_points=15,
+                )
+
+                self.assertEqual(score.neutral_points, size * size)
+                self.assertEqual(score.result.sgf_value, "W+7.5")
+
     def test_region_bordered_only_by_black_is_black_territory(self) -> None:
         score = score_area(
             board_from_rows("BBB", "B.B", "BBB"),

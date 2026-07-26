@@ -9,7 +9,12 @@ import tempfile
 from typing import Mapping
 
 from .archive import build_terminal_archive
-from .config import ConfigError, ProjectConfig, load_project_config
+from .config import (
+    ConfigError,
+    ProjectConfig,
+    load_project_config,
+    validate_game_config,
+)
 from .coordinates import format_coordinate
 from .issue_command import (
     IssueParseCode,
@@ -282,7 +287,7 @@ def process_issue_event(
     write: bool = True,
 ) -> ApplicationResult:
     try:
-        config = load_project_config(root / "pyproject.toml")
+        config = load_project_config(root / "readme-go.toml")
         parsed_result = parse_issue_event(event, config)
         if parsed_result.kind is not IssueParseKind.PARSED:
             return _parser_result(parsed_result.kind, parsed_result.code)
@@ -294,8 +299,7 @@ def process_issue_event(
             root / "game" / "current.json",
             config.repository_owner,
         )
-        if record.board_size != 9:
-            raise ApplicationError(ApplicationCode.INVALID_STATE)
+        validate_game_config(config, record)
 
         if _contains_issue(record, parsed.issue_id):
             return _result(

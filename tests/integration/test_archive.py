@@ -82,6 +82,27 @@ class TerminalArchiveTests(unittest.TestCase):
         )
         self.assertIn(b"RE[W+R]", plan.files["game/archive/resigned-001.sgf"])
 
+    def test_terminal_archive_supports_each_board_size(self) -> None:
+        for size in (9, 13, 19):
+            with self.subTest(size=size):
+                record = GameRecord(
+                    game_id=f"finished-{size}",
+                    board_size=size,
+                    komi="7.5",
+                    moves=(passed(1, 101), passed(2, 202)),
+                )
+
+                plan = build_terminal_archive(record, OWNER)
+
+                self.assertIn(
+                    f"SZ[{size}]".encode(),
+                    plan.sgf,
+                )
+                self.assertIn(
+                    f'"board_size": {size}'.encode(),
+                    plan.current_json,
+                )
+
 
 class NewGameTests(unittest.TestCase):
     def test_active_game_cannot_be_replaced(self) -> None:

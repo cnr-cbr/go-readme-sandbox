@@ -5,12 +5,12 @@ import unicodedata
 from dataclasses import dataclass, field
 from enum import Enum
 
+from .board_spec import SUPPORTED_BOARD_SIZES
 from .coordinates import Point
 
 
 SCHEMA_VERSION = 1
 RULESET = "readme-go-area-psk-v1"
-STATE_BOARD_SIZES = frozenset({9, 13, 19})
 GAME_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}\Z")
 KOMI_PATTERN = re.compile(r"(?:0|[1-9][0-9]*)(?:\.5)?\Z")
 
@@ -211,7 +211,10 @@ class GameRecord:
             raise ModelError("unsupported ruleset")
         if not isinstance(self.game_id, str) or GAME_ID_PATTERN.fullmatch(self.game_id) is None:
             raise ModelError("invalid game identifier")
-        if isinstance(self.board_size, bool) or self.board_size not in STATE_BOARD_SIZES:
+        if (
+            isinstance(self.board_size, bool)
+            or self.board_size not in SUPPORTED_BOARD_SIZES
+        ):
             raise ModelError("unsupported state board size")
         canonical_komi(self.komi)
         if not isinstance(self.moves, tuple) or any(
@@ -231,9 +234,3 @@ class GameRecord:
         for move in self.moves:
             if move.source is CommandSource.OWNER:
                 validate_owner_source(move, repository_owner)
-
-
-def require_public_board(game: GameRecord) -> GameRecord:
-    if not isinstance(game, GameRecord) or game.board_size != 9:
-        raise ModelError("public v0 game must use a 9x9 board")
-    return game

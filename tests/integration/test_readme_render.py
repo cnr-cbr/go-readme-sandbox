@@ -25,12 +25,13 @@ def repository_fixture(root: Path, readme: bytes) -> None:
     (root / "README.md").write_bytes(readme)
     (root / "game").mkdir()
     (root / "game" / "current.json").write_bytes(STATE_EXAMPLE.read_bytes())
-    (root / "pyproject.toml").write_text(
-        "[tool.readme-go]\n"
+    (root / "readme-go.toml").write_text(
+        "schema_version = 1\n"
         'repository = "cnr-cbr/go-readme-sandbox"\n'
-        'profile_url = "https://github.com/cnr-cbr/go-readme-sandbox"\n'
-        "accepting_moves = true\n"
-        'asset_version = "v1"\n',
+        "board_size = 9\n"
+        'komi = "7.5"\n'
+        'ruleset = "readme-go-area-psk-v1"\n'
+        "accepting_moves = true\n",
         encoding="utf-8",
     )
 

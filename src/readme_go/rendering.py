@@ -6,7 +6,12 @@ from pathlib import Path
 import re
 from urllib.parse import urlencode
 
-from .config import ProjectConfig, load_project_config
+from .board_spec import BoardSpec, board_spec
+from .config import (
+    ProjectConfig,
+    load_project_config,
+    validate_game_config,
+)
 from .coordinates import Point, format_coordinate
 from .model import (
     GameStatus,
@@ -14,25 +19,15 @@ from .model import (
     Pass,
     Resign,
     Stone,
-    require_public_board,
 )
 from .rules import AcceptedMove, apply_move
 from .scoring import format_half_points
 from .state import ReplayedGame, load_game_state, replay_game
 
 
-TILE_SIZE = 30
+ASSET_VERSION = "v1"
 START_MARKER = b"<!-- README_GO:START -->"
 END_MARKER = b"<!-- README_GO:END -->"
-STAR_POINTS = frozenset(
-    {
-        Point(row=2, column=2),
-        Point(row=2, column=6),
-        Point(row=4, column=4),
-        Point(row=6, column=2),
-        Point(row=6, column=6),
-    }
-)
 
 
 class RenderingError(ValueError):
@@ -60,11 +55,14 @@ def _require_render_inputs(
         raise RenderingError("rendering requires a replayed game")
     if not isinstance(config, ProjectConfig):
         raise RenderingError("rendering requires project configuration")
-    require_public_board(game.record)
+    try:
+        validate_game_config(config, game.record)
+    except ValueError as error:
+        raise RenderingError(str(error)) from error
 
 
-def _geometry(point: Point, size: int) -> str:
-    last = size - 1
+def _geometry(point: Point, spec: BoardSpec) -> str:
+    last = spec.size - 1
     if point.row == 0 and point.column == 0:
         return "corner_nw"
     if point.row == 0 and point.column == last:
@@ -81,7 +79,7 @@ def _geometry(point: Point, size: int) -> str:
         return "edge_s"
     if point.column == 0:
         return "edge_w"
-    if point in STAR_POINTS:
+    if (point.row, point.column) in spec.star_points:
         return "star"
     return "interior"
 
@@ -90,11 +88,11 @@ def _asset_filename(geometry: str, content: str) -> str:
     return f"{geometry}-{content}.png"
 
 
-def _image(source: str, alt: str) -> str:
+def _image(source: str, alt: str, cell_size: int) -> str:
     return (
         f'<img src="{html.escape(source, quote=True)}" '
         f'alt="{html.escape(alt, quote=True)}" '
-        f'width="{TILE_SIZE}" height="{TILE_SIZE}" align="top">'
+        f'width="{cell_size}" height="{cell_size}" align="top">'
     )
 
 
@@ -158,12 +156,15 @@ def legal_points(game: ReplayedGame) -> frozenset[Point]:
 
 def render_board(game: ReplayedGame, config: ProjectConfig) -> str:
     _require_render_inputs(game, config)
-    size = game.record.board_size
+    spec = board_spec(game.record.board_size)
+    size = spec.size
     interactive = (
         game.status is GameStatus.ACTIVE and config.accepting_moves
     )
     playable = legal_points(game) if interactive else frozenset()
-    asset_root = f"assets/readme-go/{config.asset_version}"
+    asset_root = (
+        f"assets/readme-go/{ASSET_VERSION}/{spec.cell_size}"
+    )
     lines: list[str] = []
 
     for row in range(size):
@@ -172,7 +173,7 @@ def render_board(game: ReplayedGame, config: ProjectConfig) -> str:
             point = Point(row=row, column=column)
             coordinate = format_coordinate(point, size)
             stone = game.position.board.at(point)
-            geometry = _geometry(point, size)
+            geometry = _geometry(point, spec)
 
             if stone is not None:
                 color = "black" if stone is Stone.BLACK else "white"
@@ -184,6 +185,7 @@ def render_board(game: ReplayedGame, config: ProjectConfig) -> str:
                 image = _image(
                     f"{asset_root}/{_asset_filename(geometry, content)}",
                     alt,
+                    spec.cell_size,
                 )
                 cells.append(image)
                 continue
@@ -200,6 +202,7 @@ def render_board(game: ReplayedGame, config: ProjectConfig) -> str:
                 image = _image(
                     image_source,
                     f"Play {color} at {coordinate}",
+                    spec.cell_size,
                 )
                 target = html.escape(
                     issue_url(Move(point), game, config),
@@ -212,7 +215,7 @@ def render_board(game: ReplayedGame, config: ProjectConfig) -> str:
                     if interactive
                     else f"Empty point {coordinate}"
                 )
-                cells.append(_image(image_source, alt))
+                cells.append(_image(image_source, alt, spec.cell_size))
         lines.append("".join(cells) + "<br>")
 
     return "\n".join(lines)
@@ -241,15 +244,22 @@ def _archive_links(game: ReplayedGame) -> str:
     return f"[Canonical JSON]({root}.json) · [SGF]({root}.sgf)"
 
 
-def _rules_details() -> str:
+def _rules_details(game: ReplayedGame) -> str:
+    record = game.record
     return "\n".join(
         [
             "<details>",
             "<summary>Rules and technical details</summary>",
             "",
-            "This 9×9 game uses area scoring, 7.5 komi, prohibited suicide, "
-            "and positional superko. Every stone remaining after two passes "
-            "is treated as alive; capture dead stones before finishing.",
+            (
+                f"This {record.board_size}×{record.board_size} game uses "
+                f"area scoring, {record.komi} komi, prohibited suicide, "
+                "and positional superko. Every stone remaining after two "
+                "passes is treated as alive; capture dead stones before "
+                "finishing."
+            ),
+            "",
+            f"Ruleset: `{record.ruleset}`.",
             "",
             "The board is rebuilt from canonical JSON history. Legal links "
             "are generated with the same transition function used to apply "
@@ -331,7 +341,7 @@ def _active_section(game: ReplayedGame, config: ProjectConfig) -> str:
                 "(https://online-go.com/learn-to-play-go)."
             ),
             "",
-            _rules_details(),
+            _rules_details(game),
         ]
     )
     return "\n".join(lines) + "\n"
@@ -433,7 +443,7 @@ def replace_readme_section(content: bytes, section: str) -> bytes:
 def build_render_plan(root: Path) -> RenderPlan:
     if not isinstance(root, Path):
         raise RenderingError("render root must be a path")
-    config = load_project_config(root / "pyproject.toml")
+    config = load_project_config(root / "readme-go.toml")
     record = load_game_state(
         root / "game" / "current.json",
         config.repository_owner,

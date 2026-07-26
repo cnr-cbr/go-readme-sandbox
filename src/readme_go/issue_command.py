@@ -213,7 +213,9 @@ def parse_issue_event(
     elif command_text.startswith("move "):
         coordinate = command_text.removeprefix("move ")
         try:
-            command = Move(parse_coordinate(coordinate, 9))
+            command = Move(
+                parse_coordinate(coordinate, config.board_size)
+            )
         except CoordinateError:
             return _rejected(IssueParseCode.MALFORMED_COMMAND)
         expected_title = f"[README Go] Move {coordinate}"

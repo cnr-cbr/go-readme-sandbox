@@ -13,10 +13,12 @@ from readme_go.model import Move, Pass
 
 
 CONFIG = ProjectConfig(
+    schema_version=1,
     repository="cnr-cbr/go-readme-sandbox",
-    profile_url="https://github.com/cnr-cbr/go-readme-sandbox",
+    board_size=9,
+    komi="7.5",
+    ruleset="readme-go-area-psk-v1",
     accepting_moves=True,
-    asset_version="v1",
 )
 
 
@@ -79,6 +81,29 @@ class IssueCommandParsingTests(unittest.TestCase):
 
         self.assertEqual(result.kind, IssueParseKind.PARSED)
         self.assertIsInstance(result.parsed.command, Pass)
+
+    def test_move_coordinates_use_configured_board_size(self) -> None:
+        for size, coordinate, point in (
+            (9, "J9", Point(0, 8)),
+            (13, "N13", Point(0, 12)),
+            (19, "T19", Point(0, 18)),
+        ):
+            with self.subTest(size=size):
+                config = ProjectConfig(
+                    schema_version=1,
+                    repository=CONFIG.repository,
+                    board_size=size,
+                    komi=CONFIG.komi,
+                    ruleset=CONFIG.ruleset,
+                    accepting_moves=True,
+                )
+                result = parse_issue_event(
+                    event(f"move {coordinate}"),
+                    config,
+                )
+
+                self.assertEqual(result.kind, IssueParseKind.PARSED)
+                self.assertEqual(result.parsed.command.point, point)
 
     def test_marked_resignation_is_operator_only(self) -> None:
         result = parse_issue_event(

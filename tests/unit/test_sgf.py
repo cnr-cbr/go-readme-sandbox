@@ -69,6 +69,24 @@ class SgfTests(unittest.TestCase):
 
         self.assertIn(b"RE[W+7.5]", serialize_sgf(record, OWNER))
 
+    def test_supported_board_sizes_are_recorded_in_terminal_sgf(self) -> None:
+        for size in (9, 13, 19):
+            with self.subTest(size=size):
+                record = GameRecord(
+                    game_id=f"sgf-{size}",
+                    board_size=size,
+                    komi="7.5",
+                    moves=(
+                        issue(Pass(), 1, "first", 101),
+                        issue(Pass(), 2, "second", 202),
+                    ),
+                )
+
+                serialized = serialize_sgf(record, OWNER)
+
+                self.assertIn(f"SZ[{size}]".encode(), serialized)
+                self.assertIn(b"RE[W+7.5]", serialized)
+
     def test_resignation_has_result_and_explanatory_comment(self) -> None:
         record = GameRecord(
             game_id="sgf-resigned",
