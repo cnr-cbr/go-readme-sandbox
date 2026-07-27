@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from . import __version__
 from .model import (
     GameRecord,
     GameStatus,
@@ -50,7 +51,7 @@ def serialize_sgf(record: GameRecord, repository_owner: str) -> bytes:
         raise SgfError("only terminal games can be archived as SGF")
 
     root = (
-        "(;GM[1]FF[4]CA[UTF-8]AP[readme-go:0.1.0]"
+        f"(;GM[1]FF[4]CA[UTF-8]AP[readme-go:{__version__}]"
         f"RU[{_escape(record.ruleset)}]"
         f"SZ[{record.board_size}]"
         f"KM[{_escape(record.komi)}]"
