@@ -164,7 +164,7 @@ def _read_readme(root: Path) -> bytes:
         raise ApplicationError(ApplicationCode.RENDER_FAILED) from error
 
 
-def _build_output_plan(
+def build_transition_output_plan(
     root: Path,
     transition: AcceptedStateTransition,
     config: ProjectConfig,
@@ -367,7 +367,7 @@ def process_issue_event(
                 )
             return _result(OutcomeKind.REJECTED, code)
 
-        plan = _build_output_plan(root, transition, config)
+        plan = build_transition_output_plan(root, transition, config)
         archive_root = f"game/archive/{transition.record.game_id}"
         allowed_paths = frozenset(
             {

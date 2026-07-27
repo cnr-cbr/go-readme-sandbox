@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from readme_go.config import ProjectConfig
+from readme_go.config import serialize_project_config
 from readme_go.model import GameRecord
 from readme_go.state import serialize_game_state
 
@@ -69,6 +70,21 @@ def event() -> dict[str, object]:
     }
 
 
+def run_cli(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [
+            PYTHON,
+            str(REPOSITORY_ROOT / "scripts/readme_go.py"),
+            "--root",
+            str(root),
+            *arguments,
+        ],
+        cwd=REPOSITORY_ROOT,
+        check=False,
+        capture_output=True,
+    )
+
+
 class ApplicationCliTests(unittest.TestCase):
     def test_workflow_event_and_local_simulation_have_identical_results(
         self,
@@ -85,11 +101,12 @@ class ApplicationCliTests(unittest.TestCase):
             workflow = subprocess.run(
                 [
                     PYTHON,
-                    str(REPOSITORY_ROOT / "scripts/apply_issue_event.py"),
-                    "--event",
-                    str(event_path),
+                    str(REPOSITORY_ROOT / "scripts/readme_go.py"),
                     "--root",
                     str(workflow_root),
+                    "play",
+                    "--event",
+                    str(event_path),
                 ],
                 cwd=REPOSITORY_ROOT,
                 check=False,
@@ -98,10 +115,13 @@ class ApplicationCliTests(unittest.TestCase):
             local = subprocess.run(
                 [
                     PYTHON,
-                    str(REPOSITORY_ROOT / "scripts/simulate_move.py"),
+                    str(REPOSITORY_ROOT / "scripts/readme_go.py"),
+                    "--root",
+                    str(local_root),
+                    "simulate",
                     "--command",
                     "move D4",
-                    "--game",
+                    "--game-id",
                     "sandbox-001",
                     "--revision",
                     "0",
@@ -113,8 +133,6 @@ class ApplicationCliTests(unittest.TestCase):
                     "987654",
                     "--actor-login",
                     "octocat",
-                    "--root",
-                    str(local_root),
                 ],
                 cwd=REPOSITORY_ROOT,
                 check=False,
@@ -131,6 +149,80 @@ class ApplicationCliTests(unittest.TestCase):
             self.assertEqual(
                 (workflow_root / "README.md").read_bytes(),
                 (local_root / "README.md").read_bytes(),
+            )
+
+    def test_cli_exposes_complete_local_owner_lifecycle(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = ProjectConfig(
+                schema_version=1,
+                repository=CONFIG.repository,
+                board_size=13,
+                komi="7.5",
+                ruleset=CONFIG.ruleset,
+                accepting_moves=True,
+            )
+            (root / "readme-go.toml").write_bytes(
+                serialize_project_config(config)
+            )
+            (root / "README.md").write_bytes(b"# Profile\n")
+
+            operations = (
+                (
+                    (
+                        "initialize",
+                        "--game-id",
+                        "game-001",
+                        "--board-size",
+                        "13",
+                        "--komi",
+                        "7.5",
+                    ),
+                    "initialized",
+                ),
+                (("validate",), "valid"),
+                (("pause",), "paused"),
+                (("resume",), "resumed"),
+                (
+                    (
+                        "resign",
+                        "--game-id",
+                        "game-001",
+                        "--confirm-color",
+                        "black",
+                    ),
+                    "resigned",
+                ),
+                (
+                    ("new-game", "--game-id", "game-002"),
+                    "new_game",
+                ),
+                (("render", "--check"), "render_current"),
+            )
+
+            for arguments, expected_code in operations:
+                with self.subTest(arguments=arguments):
+                    completed = run_cli(root, *arguments)
+                    self.assertEqual(
+                        completed.returncode,
+                        0,
+                        completed.stderr,
+                    )
+                    document = json.loads(completed.stdout)
+                    self.assertEqual(
+                        document["code"],
+                        expected_code,
+                    )
+
+            self.assertTrue(
+                (
+                    root / "game" / "archive" / "game-001.json"
+                ).is_file()
+            )
+            self.assertTrue(
+                (
+                    root / "game" / "archive" / "game-001.sgf"
+                ).is_file()
             )
 
 

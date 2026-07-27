@@ -91,6 +91,21 @@ def validate_game_config(
         raise ConfigError("game state does not match project configuration")
 
 
+def serialize_project_config(config: ProjectConfig) -> bytes:
+    if not isinstance(config, ProjectConfig):
+        raise ConfigError("serialization requires project configuration")
+    accepting_moves = "true" if config.accepting_moves else "false"
+    document = (
+        f"schema_version = {config.schema_version}\n"
+        f'repository = "{config.repository}"\n'
+        f"board_size = {config.board_size}\n"
+        f'komi = "{config.komi}"\n'
+        f'ruleset = "{config.ruleset}"\n'
+        f"accepting_moves = {accepting_moves}\n"
+    )
+    return document.encode("utf-8")
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     try:
         with path.open("rb") as stream:

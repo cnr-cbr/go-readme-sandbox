@@ -8,6 +8,7 @@ from readme_go.config import (
     ConfigError,
     ProjectConfig,
     load_project_config,
+    serialize_project_config,
     validate_game_config,
 )
 from readme_go.model import GameRecord
@@ -130,6 +131,32 @@ class ProjectConfigTests(unittest.TestCase):
             with self.subTest(record=record):
                 with self.assertRaises(ConfigError):
                     validate_game_config(config, record)
+
+    def test_configuration_serialization_is_canonical_and_round_trips(
+        self,
+    ) -> None:
+        config = ProjectConfig(
+            schema_version=1,
+            repository="owner/repository",
+            board_size=19,
+            komi="6.5",
+            ruleset="readme-go-area-psk-v1",
+            accepting_moves=False,
+        )
+        expected = (
+            b"schema_version = 1\n"
+            b'repository = "owner/repository"\n'
+            b"board_size = 19\n"
+            b'komi = "6.5"\n'
+            b'ruleset = "readme-go-area-psk-v1"\n'
+            b"accepting_moves = false\n"
+        )
+
+        self.assertEqual(serialize_project_config(config), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "readme-go.toml"
+            path.write_bytes(expected)
+            self.assertEqual(load_project_config(path), config)
 
 
 if __name__ == "__main__":

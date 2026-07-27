@@ -92,4 +92,6 @@ def start_new_game(
         game_id=game_id,
         board_size=current.board_size,
         komi=current.komi,
+        schema_version=current.schema_version,
+        ruleset=current.ruleset,
     )

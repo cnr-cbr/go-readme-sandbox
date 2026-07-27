@@ -132,7 +132,7 @@ class RenderPlanTests(unittest.TestCase):
 
             self.assertEqual((root / "README.md").read_bytes(), source)
 
-    def test_check_cli_reports_current_and_stale_outputs_without_writing(self) -> None:
+    def test_cli_checks_without_writing_and_writes_when_requested(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             repository_fixture(
@@ -142,10 +142,17 @@ class RenderPlanTests(unittest.TestCase):
                 b"<!-- README_GO:END -->\n",
             )
             write_render_plan(root, build_render_plan(root))
-            script = REPOSITORY / "scripts" / "render_readme.py"
+            script = REPOSITORY / "scripts" / "readme_go.py"
 
             current = subprocess.run(
-                [sys.executable, str(script), "--check", "--root", str(root)],
+                [
+                    sys.executable,
+                    str(script),
+                    "--root",
+                    str(root),
+                    "render",
+                    "--check",
+                ],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -159,17 +166,43 @@ class RenderPlanTests(unittest.TestCase):
             )
             changed = (root / "README.md").read_bytes()
             stale = subprocess.run(
-                [sys.executable, str(script), "--check", "--root", str(root)],
+                [
+                    sys.executable,
+                    str(script),
+                    "--root",
+                    str(root),
+                    "render",
+                    "--check",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            written = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--root",
+                    str(root),
+                    "render",
+                    "--write",
+                ],
                 check=False,
                 capture_output=True,
                 text=True,
             )
 
             self.assertEqual(current.returncode, 0)
-            self.assertIn("README rendering is current", current.stdout)
+            self.assertIn('"code":"render_current"', current.stdout)
             self.assertEqual(stale.returncode, 1)
-            self.assertIn("stale: README.md", stale.stdout)
-            self.assertEqual((root / "README.md").read_bytes(), changed)
+            self.assertIn('"code":"stale_render"', stale.stdout)
+            self.assertIn('"README.md"', stale.stdout)
+            self.assertEqual(written.returncode, 0)
+            self.assertIn('"code":"rendered"', written.stdout)
+            self.assertNotEqual(
+                (root / "README.md").read_bytes(),
+                changed,
+            )
 
 
 class ProductionAssetTests(unittest.TestCase):
