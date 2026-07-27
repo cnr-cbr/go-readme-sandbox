@@ -34,7 +34,7 @@ from readme_go.state import ReplayedGame, replay_game
 
 CONFIG = ProjectConfig(
     schema_version=1,
-    repository="cnr-cbr/go-readme-sandbox",
+    repository="owner/repository",
     board_size=9,
     komi="7.5",
     ruleset="readme-go-area-psk-v1",
@@ -258,7 +258,7 @@ class LinkAndLegalityTests(unittest.TestCase):
 
         self.assertEqual(
             parsed.path,
-            "/cnr-cbr/go-readme-sandbox/issues/new",
+            "/owner/repository/issues/new",
         )
         self.assertEqual(query["title"], ["[README Go] Move E5"])
         self.assertIn("command: move E5", query["body"][0])

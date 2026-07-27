@@ -22,7 +22,7 @@ from readme_go.state import serialize_game_state
 
 
 OWNER = "cnr-cbr"
-REPOSITORY = "cnr-cbr/go-readme-sandbox"
+REPOSITORY = "owner/repository"
 
 
 def command_body(

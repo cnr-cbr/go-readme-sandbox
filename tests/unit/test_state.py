@@ -108,7 +108,7 @@ class CanonicalStateTests(unittest.TestCase):
     def test_noncanonical_game_id_komi_or_coordinate_is_invalid(self) -> None:
         cases: list[dict[str, object]] = []
         bad_game_id = example_document()
-        bad_game_id["game_id"] = "-sandbox-001"
+        bad_game_id["game_id"] = "-game-001"
         cases.append(bad_game_id)
         bad_komi = example_document()
         bad_komi["komi"] = "7.50"

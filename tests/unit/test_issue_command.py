@@ -14,7 +14,7 @@ from readme_go.model import Move, Pass
 
 CONFIG = ProjectConfig(
     schema_version=1,
-    repository="cnr-cbr/go-readme-sandbox",
+    repository="owner/repository",
     board_size=9,
     komi="7.5",
     ruleset="readme-go-area-psk-v1",
@@ -22,7 +22,7 @@ CONFIG = ProjectConfig(
 )
 
 
-def body(command: str, game: str = "sandbox-001", revision: str = "17") -> str:
+def body(command: str, game: str = "game-001", revision: str = "17") -> str:
     return (
         "<!-- README_GO_COMMAND_V1 -->\n"
         f"command: {command}\n"
@@ -71,7 +71,7 @@ class IssueCommandParsingTests(unittest.TestCase):
         self.assertEqual(result.kind, IssueParseKind.PARSED)
         self.assertIsInstance(result.parsed.command, Move)
         self.assertEqual(result.parsed.command.point, Point(row=5, column=3))
-        self.assertEqual(result.parsed.game_id, "sandbox-001")
+        self.assertEqual(result.parsed.game_id, "game-001")
         self.assertEqual(result.parsed.revision, 17)
         self.assertEqual(result.parsed.issue_id, 123_456)
         self.assertEqual(result.parsed.actor_id, 987_654)
@@ -176,8 +176,8 @@ class IssueCommandParsingTests(unittest.TestCase):
         cases = (
             body("move D4").replace("game:", "match:"),
             body("move D4").replace(
-                "game: sandbox-001",
-                "game: sandbox-001\ngame: sandbox-001",
+                "game: game-001",
+                "game: game-001\ngame: game-001",
             ),
             body("move D4").replace(
                 "revision: 17",

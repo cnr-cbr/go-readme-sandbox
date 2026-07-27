@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "game_id": "sandbox-001",
+  "game_id": "example-001",
   "ruleset": "readme-go-area-psk-v1",
   "board_size": 9,
   "komi": "7.5",

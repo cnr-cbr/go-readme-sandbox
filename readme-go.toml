@@ -1,5 +1,5 @@
 schema_version = 1
-repository = "cnr-cbr/go-readme-sandbox"
+repository = "owner/repository"
 board_size = 9
 komi = "7.5"
 ruleset = "readme-go-area-psk-v1"

@@ -71,7 +71,7 @@ class GameRecordTests(unittest.TestCase):
         for expected_revision, moves in zip((0, 1, 3), histories):
             with self.subTest(revision=expected_revision):
                 game = GameRecord(
-                    game_id=f"sandbox-{expected_revision}",
+                    game_id=f"game-{expected_revision}",
                     board_size=9,
                     komi="7.5",
                     moves=moves,
@@ -82,7 +82,7 @@ class GameRecordTests(unittest.TestCase):
         for size in (9, 13, 19):
             with self.subTest(size=size):
                 game = GameRecord(
-                    game_id=f"sandbox-{size}",
+                    game_id=f"game-{size}",
                     board_size=size,
                     komi="7.5",
                 )
@@ -90,7 +90,7 @@ class GameRecordTests(unittest.TestCase):
 
         with self.assertRaises(ModelError):
             GameRecord(
-                game_id="sandbox-11",
+                game_id="game-11",
                 board_size=11,
                 komi="7.5",
             )
@@ -109,14 +109,14 @@ class GameRecordTests(unittest.TestCase):
             GameRecord(game_id="has spaces", board_size=9, komi="7.5")
         with self.assertRaises(ModelError):
             GameRecord(
-                game_id="sandbox",
+                game_id="game",
                 board_size=9,
                 komi="7.5",
                 ruleset="unknown",
             )
         with self.assertRaises(ModelError):
             GameRecord(
-                game_id="sandbox",
+                game_id="game",
                 board_size=9,
                 komi="7.5",
                 moves=[issue_move(1)],  # type: ignore[arg-type]

@@ -26,7 +26,7 @@ from readme_go.state import serialize_game_state
 
 CONFIG = ProjectConfig(
     schema_version=1,
-    repository="cnr-cbr/go-readme-sandbox",
+    repository="owner/repository",
     board_size=9,
     komi="7.5",
     ruleset="readme-go-area-psk-v1",
@@ -37,7 +37,7 @@ CONFIG = ProjectConfig(
 def issue_event(
     command: str = "move D4",
     *,
-    game: str = "sandbox-001",
+    game: str = "game-001",
     revision: int = 0,
     issue_id: int = 123_456,
     issue_number: int = 17,
@@ -73,7 +73,7 @@ class ApplicationTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
-        self._write_project(GameRecord("sandbox-001", 9, "7.5"))
+        self._write_project(GameRecord("game-001", 9, "7.5"))
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -137,7 +137,7 @@ class ApplicationTests(unittest.TestCase):
         for size, coordinate in ((9, "J9"), (13, "N13"), (19, "T19")):
             with self.subTest(size=size):
                 self._write_project(
-                    GameRecord("sandbox-001", size, "7.5")
+                    GameRecord("game-001", size, "7.5")
                 )
                 result = process_issue_event(
                     self.root,
@@ -163,7 +163,7 @@ class ApplicationTests(unittest.TestCase):
                 self.assertEqual(readme.count(b"<br>"), size)
 
     def test_state_settings_must_match_configuration(self) -> None:
-        self._write_project(GameRecord("sandbox-001", 13, "7.5"))
+        self._write_project(GameRecord("game-001", 13, "7.5"))
         config_path = self.root / "readme-go.toml"
         config_path.write_text(
             config_path.read_text(encoding="utf-8").replace(
@@ -210,7 +210,7 @@ class ApplicationTests(unittest.TestCase):
         result = process_issue_event(
             self.root,
             issue_event(
-                game="sandbox-001",
+                game="game-001",
                 revision=1,
                 issue_id=123_457,
                 issue_number=18,
@@ -236,7 +236,7 @@ class ApplicationTests(unittest.TestCase):
 
     def test_duplicate_archived_issue_is_found_before_stale_game(self) -> None:
         old = GameRecord(
-            "sandbox-001",
+            "game-001",
             9,
             "7.5",
             moves=(
@@ -250,15 +250,15 @@ class ApplicationTests(unittest.TestCase):
                 ),
             ),
         )
-        (self.root / "game" / "archive" / "sandbox-001.json").write_bytes(
+        (self.root / "game" / "archive" / "game-001.json").write_bytes(
             serialize_game_state(old, CONFIG.repository_owner)
         )
-        self._write_project(GameRecord("sandbox-002", 9, "7.5"))
+        self._write_project(GameRecord("game-002", 9, "7.5"))
         before = self._snapshot()
 
         result = process_issue_event(
             self.root,
-            issue_event(game="sandbox-001", revision=0),
+            issue_event(game="game-001", revision=0),
         )
 
         self.assertEqual(result.outcome, OutcomeKind.DUPLICATE)
@@ -266,7 +266,7 @@ class ApplicationTests(unittest.TestCase):
 
     def test_checked_in_pause_rejects_without_writes(self) -> None:
         self._write_project(
-            GameRecord("sandbox-001", 9, "7.5"),
+            GameRecord("game-001", 9, "7.5"),
             accepting_moves=False,
         )
         before = self._snapshot()
@@ -325,7 +325,7 @@ class ApplicationTests(unittest.TestCase):
 
     def test_second_pass_updates_current_readme_json_archive_and_sgf(self) -> None:
         first = GameRecord(
-            "sandbox-001",
+            "game-001",
             9,
             "7.5",
             moves=(
@@ -356,11 +356,11 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(result.outcome, OutcomeKind.ACCEPTED)
         current = (self.root / "game" / "current.json").read_bytes()
         archived = (
-            self.root / "game" / "archive" / "sandbox-001.json"
+            self.root / "game" / "archive" / "game-001.json"
         ).read_bytes()
         self.assertEqual(current, archived)
         self.assertTrue(
-            (self.root / "game" / "archive" / "sandbox-001.sgf").is_file()
+            (self.root / "game" / "archive" / "game-001.sgf").is_file()
         )
         self.assertIn(
             b"README Go \xe2\x80\x94 finished",
@@ -369,7 +369,7 @@ class ApplicationTests(unittest.TestCase):
 
     def test_same_actor_second_pass_is_rejected_without_writes(self) -> None:
         first = GameRecord(
-            "sandbox-001",
+            "game-001",
             9,
             "7.5",
             moves=(

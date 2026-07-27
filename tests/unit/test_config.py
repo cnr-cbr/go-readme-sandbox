@@ -16,7 +16,7 @@ from readme_go.model import GameRecord
 
 VALID_CONFIG = """\
 schema_version = 1
-repository = "cnr-cbr/go-readme-sandbox"
+repository = "owner/repository"
 board_size = 13
 komi = "7.5"
 ruleset = "readme-go-area-psk-v1"
@@ -31,7 +31,7 @@ class ProjectConfigTests(unittest.TestCase):
         self.assertEqual(
             ProjectConfig(
                 schema_version=1,
-                repository="cnr-cbr/go-readme-sandbox",
+                repository="owner/repository",
                 board_size=9,
                 komi="7.5",
                 ruleset="readme-go-area-psk-v1",
@@ -39,7 +39,7 @@ class ProjectConfigTests(unittest.TestCase):
             ),
             config,
         )
-        self.assertEqual("cnr-cbr", config.repository_owner)
+        self.assertEqual("owner", config.repository_owner)
 
     def test_all_supported_board_sizes_are_accepted(self) -> None:
         for size in (9, 13, 19):
@@ -66,7 +66,7 @@ class ProjectConfigTests(unittest.TestCase):
                 "schema_version = 2",
             ),
             "repository": VALID_CONFIG.replace(
-                "cnr-cbr/go-readme-sandbox",
+                "owner/repository",
                 "missing-slash",
             ),
             "board_size": VALID_CONFIG.replace(

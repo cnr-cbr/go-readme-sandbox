@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -14,10 +15,10 @@ from readme_go.state import serialize_game_state
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-PYTHON = os.environ.get("README_GO_TEST_PYTHON", "python3")
+PYTHON = os.environ.get("README_GO_TEST_PYTHON", sys.executable)
 CONFIG = ProjectConfig(
     schema_version=1,
-    repository="cnr-cbr/go-readme-sandbox",
+    repository="owner/repository",
     board_size=9,
     komi="7.5",
     ruleset="readme-go-area-psk-v1",
@@ -38,7 +39,7 @@ def initialize(root: Path) -> None:
     )
     (root / "game" / "current.json").write_bytes(
         serialize_game_state(
-            GameRecord("sandbox-001", 9, "7.5"),
+            GameRecord("game-001", 9, "7.5"),
             CONFIG.repository_owner,
         )
     )
@@ -60,7 +61,7 @@ def event() -> dict[str, object]:
             "body": (
                 "<!-- README_GO_COMMAND_V1 -->\n"
                 "command: move D4\n"
-                "game: sandbox-001\n"
+                "game: game-001\n"
                 "revision: 0\n"
                 "<!-- /README_GO_COMMAND_V1 -->\n\n"
                 "Workflow fixture."
@@ -122,7 +123,7 @@ class ApplicationCliTests(unittest.TestCase):
                     "--command",
                     "move D4",
                     "--game-id",
-                    "sandbox-001",
+                    "game-001",
                     "--revision",
                     "0",
                     "--issue-id",

@@ -1,1 +1,0 @@
-"""disposable rendering prototype."""

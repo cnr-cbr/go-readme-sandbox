@@ -54,7 +54,7 @@ def owner_resign() -> AcceptedCommand:
 
 def game(*moves: AcceptedCommand, komi: str = "7.5") -> GameRecord:
     return GameRecord(
-        game_id="phase-5",
+        game_id="completion-test",
         board_size=9,
         komi=komi,
         moves=moves,

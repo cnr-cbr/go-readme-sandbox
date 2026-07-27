@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import hashlib
-import json
 from pathlib import Path
 import subprocess
 import sys
@@ -27,7 +25,7 @@ def repository_fixture(root: Path, readme: bytes) -> None:
     (root / "game" / "current.json").write_bytes(STATE_EXAMPLE.read_bytes())
     (root / "readme-go.toml").write_text(
         "schema_version = 1\n"
-        'repository = "cnr-cbr/go-readme-sandbox"\n'
+        'repository = "owner/repository"\n'
         "board_size = 9\n"
         'komi = "7.5"\n'
         'ruleset = "readme-go-area-psk-v1"\n'
@@ -203,28 +201,5 @@ class RenderPlanTests(unittest.TestCase):
                 (root / "README.md").read_bytes(),
                 changed,
             )
-
-
-class ProductionAssetTests(unittest.TestCase):
-    def test_production_assets_match_the_approved_v1_set(self) -> None:
-        expected = json.loads(
-            (
-                REPOSITORY
-                / "tests"
-                / "spike"
-                / "snapshots"
-                / "asset-sha256.json"
-            ).read_text(encoding="utf-8")
-        )
-        actual = {
-            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in sorted(
-                (REPOSITORY / "assets" / "readme-go" / "v1").glob("*.png")
-            )
-        }
-
-        self.assertEqual(actual, expected)
-
-
 if __name__ == "__main__":
     unittest.main()
