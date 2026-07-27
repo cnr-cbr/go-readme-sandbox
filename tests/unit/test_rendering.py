@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import hashlib
-from html import escape
+from html import escape, unescape
 import json
 from pathlib import Path
+import re
 import unittest
 from urllib.parse import parse_qs, urlparse
 
 from readme_go.config import ProjectConfig
-from readme_go.coordinates import Point
+from readme_go.coordinates import Point, format_coordinate
 from readme_go.model import (
     AcceptedCommand,
     Board,
@@ -134,19 +135,47 @@ class LinkAndLegalityTests(unittest.TestCase):
 
     def test_all_board_sizes_use_native_assets_and_complete_links(self) -> None:
         cases = {
-            9: (30, 81, 5),
-            13: (24, 169, 5),
-            19: (24, 361, 9),
+            9: (30, 270, 81, 5),
+            13: (24, 312, 169, 5),
+            19: (24, 456, 361, 9),
         }
 
-        for size, (cell_size, point_count, star_count) in cases.items():
+        for (
+            size,
+            (cell_size, pixel_size, point_count, star_count),
+        ) in cases.items():
             with self.subTest(size=size):
                 config = config_for(size)
                 game = replay_game(record(board_size=size))
                 markdown = render_board(game, config)
+                section = render_game_section(game, config)
+                linked_coordinates = {
+                    parse_qs(
+                        urlparse(unescape(url)).query
+                    )["title"][0].removeprefix(
+                        "[README Go] Move "
+                    )
+                    for url in re.findall(
+                        r'<a href="([^"]+)">',
+                        markdown,
+                    )
+                }
+                expected_coordinates = {
+                    format_coordinate(Point(row, column), size)
+                    for row in range(size)
+                    for column in range(size)
+                }
 
                 self.assertEqual(len(legal_points(game)), point_count)
                 self.assertEqual(markdown.count("<a href="), point_count)
+                self.assertEqual(
+                    linked_coordinates,
+                    expected_coordinates,
+                )
+                self.assertEqual(
+                    markdown.count('alt="Play Black at'),
+                    point_count,
+                )
                 self.assertEqual(markdown.count("<br>"), size)
                 self.assertEqual(
                     markdown.count(
@@ -160,6 +189,15 @@ class LinkAndLegalityTests(unittest.TestCase):
                     ),
                     star_count,
                 )
+                self.assertIn(
+                    f"This {size}×{size} game".encode(),
+                    section.encode("utf-8"),
+                )
+                self.assertLess(
+                    len(section.encode("utf-8")),
+                    500 * 1024,
+                )
+                self.assertEqual(pixel_size, size * cell_size)
 
     def test_occupied_suicide_and_superko_points_have_no_move_link(self) -> None:
         occupied_game = replay_game(

@@ -25,7 +25,6 @@ on:
         required: false
         type: choice
         options:
-          - ""
           - "9"
           - "13"
           - "19"
@@ -39,7 +38,6 @@ on:
         required: false
         type: choice
         options:
-          - ""
           - black
           - white
 

@@ -9,6 +9,7 @@ import unittest
 
 from readme_go.application import process_issue_event
 from readme_go.config import ProjectConfig, serialize_project_config
+from readme_go.github_api import GitHubApiError
 from readme_go.github_action import (
     ActionError,
     ActionInputs,
@@ -16,7 +17,12 @@ from readme_go.github_action import (
     GitRepository,
     run_action,
 )
-from readme_go.model import GameRecord
+from readme_go.model import (
+    AcceptedCommand,
+    CommandSource,
+    GameRecord,
+    Pass,
+)
 from readme_go.state import serialize_game_state
 
 
@@ -58,12 +64,17 @@ def event(
     }
 
 
-def prepare_play_root(root: Path) -> None:
+def prepare_play_root(
+    root: Path,
+    *,
+    board_size: int = 9,
+    record: GameRecord | None = None,
+) -> None:
     (root / "game" / "archive").mkdir(parents=True)
     config = ProjectConfig(
         schema_version=1,
         repository=REPOSITORY,
-        board_size=9,
+        board_size=board_size,
         komi="7.5",
         ruleset="readme-go-area-psk-v1",
         accepting_moves=True,
@@ -72,7 +83,10 @@ def prepare_play_root(root: Path) -> None:
         serialize_project_config(config)
     )
     (root / "game" / "current.json").write_bytes(
-        serialize_game_state(GameRecord("game-001", 9, "7.5"), OWNER)
+        serialize_game_state(
+            record or GameRecord("game-001", board_size, "7.5"),
+            OWNER,
+        )
     )
     (root / "README.md").write_bytes(
         b"# Profile\n\n"
@@ -169,14 +183,17 @@ class FakeClient:
         repository: FakeRepository,
         *,
         fail_comment: bool = False,
+        fail_close: bool = False,
         require_publication: bool = False,
+        markers: set[str] | None = None,
     ) -> None:
         self.repository = repository
         self.fail_comment = fail_comment
+        self.fail_close = fail_close
         self.require_publication = require_publication
         self.comments: list[tuple[int, str]] = []
         self.closed: list[int] = []
-        self.markers: set[str] = set()
+        self.markers = markers if markers is not None else set()
 
     def has_comment_marker(self, issue_number: int, marker: str) -> bool:
         if self.require_publication:
@@ -189,14 +206,15 @@ class FakeClient:
 
     def post_comment(self, issue_number: int, body: str) -> None:
         if self.fail_comment:
-            from readme_go.github_api import GitHubApiError
-
             raise GitHubApiError("fixture_failure")
         marker = body.rsplit("\n", 1)[-1]
         self.markers.add(marker)
         self.comments.append((issue_number, body))
 
     def close_issue(self, issue_number: int) -> None:
+        if self.fail_close:
+            self.fail_close = False
+            raise GitHubApiError("fixture_failure")
         self.closed.append(issue_number)
 
 
@@ -230,6 +248,155 @@ class ActionLifecycleTests(unittest.TestCase):
         self.assertEqual(len(client.comments), 1)
         self.assertEqual(client.closed, [17])
         self.assertNotIn("octocat", client.comments[0][1])
+
+    def test_complete_move_publication_supports_every_board_size(
+        self,
+    ) -> None:
+        cases = (
+            (9, "J9", 81, 30, 5),
+            (13, "N13", 169, 24, 5),
+            (19, "T19", 361, 24, 9),
+        )
+        for size, coordinate, points, cell_size, stars in cases:
+            with (
+                self.subTest(size=size),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                prepare_play_root(root, board_size=size)
+                event_path = write_event(
+                    root,
+                    event(f"move {coordinate}"),
+                )
+                repository = FakeRepository(root, snapshot(root))
+                client = FakeClient(
+                    repository,
+                    require_publication=True,
+                )
+
+                result = run_action(
+                    inputs(root, event_path),
+                    repository=repository,
+                    client=client,
+                )
+
+                self.assertEqual(result.outcome, "accepted")
+                self.assertEqual(result.revision, 1)
+                document = json.loads(
+                    (root / "game" / "current.json").read_text("utf-8")
+                )
+                self.assertEqual(
+                    document["moves"][0]["coordinate"],
+                    coordinate,
+                )
+                readme = (root / "README.md").read_bytes()
+                self.assertEqual(readme.count(b"<br>"), size)
+                self.assertEqual(
+                    readme.count(
+                        f'width="{cell_size}"'.encode()
+                    ),
+                    points,
+                )
+                self.assertEqual(
+                    readme.count(
+                        (
+                            f"assets/readme-go/v1/{cell_size}/"
+                            "star-empty.png"
+                        ).encode()
+                    ),
+                    stars,
+                )
+                self.assertIn(
+                    f"Black stone at {coordinate}; last move".encode(),
+                    readme,
+                )
+                self.assertLess(len(readme), 500 * 1024)
+                self.assertEqual(client.closed, [17])
+
+    def test_terminal_publication_writes_score_and_archives_at_every_size(
+        self,
+    ) -> None:
+        for size in (9, 13, 19):
+            with (
+                self.subTest(size=size),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                first_pass = AcceptedCommand(
+                    command=Pass(),
+                    source=CommandSource.ISSUE,
+                    actor_login="first-player",
+                    actor_id=1,
+                    issue_id=1,
+                    issue_number=1,
+                )
+                prepare_play_root(
+                    root,
+                    board_size=size,
+                    record=GameRecord(
+                        "game-001",
+                        size,
+                        "7.5",
+                        moves=(first_pass,),
+                    ),
+                )
+                event_path = write_event(
+                    root,
+                    event(
+                        "pass",
+                        revision=1,
+                        issue_id=2,
+                        issue_number=2,
+                    ),
+                )
+                repository = FakeRepository(root, snapshot(root))
+                client = FakeClient(
+                    repository,
+                    require_publication=True,
+                )
+
+                result = run_action(
+                    inputs(root, event_path),
+                    repository=repository,
+                    client=client,
+                )
+
+                self.assertEqual(result.outcome, "accepted")
+                expected_paths = {
+                    "README.md",
+                    "game/current.json",
+                    "game/archive/game-001.json",
+                    "game/archive/game-001.sgf",
+                }
+                self.assertEqual(
+                    repository.published_paths[0],
+                    expected_paths,
+                )
+                current = (
+                    root / "game" / "current.json"
+                ).read_bytes()
+                self.assertEqual(
+                    current,
+                    (
+                        root
+                        / "game"
+                        / "archive"
+                        / "game-001.json"
+                    ).read_bytes(),
+                )
+                self.assertIn(
+                    f"SZ[{size}]".encode(),
+                    (
+                        root
+                        / "game"
+                        / "archive"
+                        / "game-001.sgf"
+                    ).read_bytes(),
+                )
+                self.assertIn(
+                    b"White wins by 7.5 points",
+                    (root / "README.md").read_bytes(),
+                )
 
     def test_rejected_move_comments_and_closes_without_commit(self) -> None:
         stale_path = write_event(self.root, event(revision=2))
@@ -353,6 +520,43 @@ class ActionLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(recovering_client.closed, [17])
 
+    def test_close_failure_recovers_without_duplicate_comment(self) -> None:
+        repository = FakeRepository(self.root, self.baseline)
+        first_client = FakeClient(
+            repository,
+            fail_close=True,
+            require_publication=True,
+        )
+
+        first = run_action(
+            inputs(self.root, self.event_path),
+            repository=repository,
+            client=first_client,
+        )
+
+        self.assertEqual(first.outcome, "error")
+        self.assertEqual(first.code, "github_api_failed")
+        self.assertEqual(len(first_client.comments), 1)
+        self.assertEqual(first_client.closed, [])
+
+        rerun_repository = FakeRepository(
+            self.root,
+            snapshot(self.root),
+        )
+        second_client = FakeClient(
+            rerun_repository,
+            markers=first_client.markers,
+        )
+        second = run_action(
+            inputs(self.root, self.event_path),
+            repository=rerun_repository,
+            client=second_client,
+        )
+
+        self.assertEqual(second.outcome, "duplicate")
+        self.assertEqual(second_client.comments, [])
+        self.assertEqual(second_client.closed, [17])
+
     def test_unexpected_changed_path_prevents_publication(self) -> None:
         class UnexpectedPathRepository(FakeRepository):
             def changed_paths(self) -> frozenset[str]:
@@ -453,6 +657,91 @@ class OwnerActionTests(unittest.TestCase):
             self.assertEqual(validated.code, "valid")
             self.assertEqual(validation_repository.publish_calls, 0)
 
+            operations = (
+                (
+                    ActionInputs(
+                        workspace=root,
+                        event_path=None,
+                        output_path=None,
+                        repository=REPOSITORY,
+                        api_url="https://api.github.test",
+                        token="token",
+                        operation="pause",
+                    ),
+                    "paused",
+                    {"README.md", "readme-go.toml"},
+                ),
+                (
+                    ActionInputs(
+                        workspace=root,
+                        event_path=None,
+                        output_path=None,
+                        repository=REPOSITORY,
+                        api_url="https://api.github.test",
+                        token="token",
+                        operation="resume",
+                    ),
+                    "resumed",
+                    {"README.md", "readme-go.toml"},
+                ),
+                (
+                    ActionInputs(
+                        workspace=root,
+                        event_path=None,
+                        output_path=None,
+                        repository=REPOSITORY,
+                        api_url="https://api.github.test",
+                        token="token",
+                        operation="resign",
+                        game_id="game-001",
+                        confirm_color="black",
+                    ),
+                    "resigned",
+                    {
+                        "README.md",
+                        "game/current.json",
+                        "game/archive/game-001.json",
+                        "game/archive/game-001.sgf",
+                    },
+                ),
+                (
+                    ActionInputs(
+                        workspace=root,
+                        event_path=None,
+                        output_path=None,
+                        repository=REPOSITORY,
+                        api_url="https://api.github.test",
+                        token="token",
+                        operation="new-game",
+                        game_id="game-002",
+                    ),
+                    "new_game",
+                    {"README.md", "game/current.json"},
+                ),
+            )
+            for operation_inputs, code, changed_paths in operations:
+                with self.subTest(operation=operation_inputs.operation):
+                    result = run_action(
+                        operation_inputs,
+                        repository=repository,
+                    )
+                    self.assertEqual(result.outcome, "accepted")
+                    self.assertEqual(result.code, code)
+                    self.assertEqual(
+                        repository.published_paths[-1],
+                        changed_paths,
+                    )
+
+            self.assertTrue(
+                (root / "game" / "archive" / "game-001.json").is_file()
+            )
+            self.assertEqual(
+                json.loads(
+                    (root / "game" / "current.json").read_text("utf-8")
+                )["game_id"],
+                "game-002",
+            )
+
 
 @unittest.skipUnless(shutil.which("git"), "git is required")
 class GitPublicationTests(unittest.TestCase):
@@ -501,6 +790,135 @@ class GitPublicationTests(unittest.TestCase):
                     "production:README.md",
                 ),
                 "after",
+            )
+
+    def test_real_non_fast_forward_replays_transition_once(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            remote = base / "remote.git"
+            action_root = base / "action"
+            competitor = base / "competitor"
+            remote.mkdir()
+            action_root.mkdir()
+            self.git(remote, "init", "--bare")
+            self.git(action_root, "init", "-b", "production")
+            self.git(action_root, "config", "user.name", "Fixture")
+            self.git(
+                action_root,
+                "config",
+                "user.email",
+                "fixture@example.test",
+            )
+            prepare_play_root(action_root)
+            self.git(action_root, "add", ".")
+            self.git(action_root, "commit", "-m", "initial")
+            self.git(
+                action_root,
+                "remote",
+                "add",
+                "origin",
+                str(remote),
+            )
+            self.git(
+                action_root,
+                "push",
+                "-u",
+                "origin",
+                "production",
+            )
+            self.git(
+                base,
+                "clone",
+                "--branch",
+                "production",
+                str(remote),
+                str(competitor),
+            )
+            self.git(competitor, "config", "user.name", "Competitor")
+            self.git(
+                competitor,
+                "config",
+                "user.email",
+                "competitor@example.test",
+            )
+            event_path = write_event(base, event())
+            test_case = self
+
+            class ConflictingRepository(GitRepository):
+                def __init__(self, root: Path) -> None:
+                    super().__init__(root)
+                    self.injected = False
+                    self.restart_calls = 0
+
+                def publish(
+                    self,
+                    paths: frozenset[str],
+                    message: str,
+                ) -> str:
+                    if not self.injected:
+                        self.injected = True
+                        (competitor / "REMOTE.txt").write_text(
+                            "concurrent update\n",
+                            encoding="utf-8",
+                        )
+                        test_case.git(competitor, "add", "REMOTE.txt")
+                        test_case.git(
+                            competitor,
+                            "commit",
+                            "-m",
+                            "concurrent update",
+                        )
+                        test_case.git(
+                            competitor,
+                            "push",
+                            "origin",
+                            "production",
+                        )
+                    return super().publish(paths, message)
+
+                def restart_from_remote(self) -> None:
+                    self.restart_calls += 1
+                    super().restart_from_remote()
+
+            repository = ConflictingRepository(action_root)
+            client = FakeClient(repository)  # type: ignore[arg-type]
+
+            result = run_action(
+                inputs(action_root, event_path),
+                repository=repository,
+                client=client,
+            )
+
+            self.assertEqual(result.outcome, "accepted")
+            self.assertEqual(result.revision, 1)
+            self.assertEqual(repository.restart_calls, 1)
+            self.assertEqual(client.closed, [17])
+            remote_state = json.loads(
+                self.git(
+                    remote,
+                    "show",
+                    "production:game/current.json",
+                )
+            )
+            self.assertEqual(len(remote_state["moves"]), 1)
+            self.assertEqual(
+                self.git(
+                    remote,
+                    "show",
+                    "production:REMOTE.txt",
+                ),
+                "concurrent update",
+            )
+            self.assertEqual(
+                len(
+                    self.git(
+                        remote,
+                        "log",
+                        "--format=%H",
+                        "production",
+                    ).splitlines()
+                ),
+                3,
             )
 
 
